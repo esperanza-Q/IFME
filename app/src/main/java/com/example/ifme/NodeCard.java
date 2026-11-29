@@ -9,6 +9,7 @@ public class NodeCard {
     String worry;       // 걱정하는 점
     String giveUp;      // 포기해야할 것
     int satisfaction;   // 예상 만족도 (0~10)
+    long nodeId = -1;   // DB 노드 id (예시 카드는 -1)
 
     public NodeCard(int branchNumber, String title, String[] values, String expect,
                     String worry, String giveUp, int satisfaction) {

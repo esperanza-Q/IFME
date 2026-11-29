@@ -18,7 +18,16 @@ import java.util.List;
 
 public class WorldAdapter extends RecyclerView.Adapter<WorldAdapter.ViewHolder> {
 
+    public interface OnWorldClickListener {
+        void onWorldClick(WorldItem item);
+    }
+
     private final List<WorldItem> items = new ArrayList<>();
+    private OnWorldClickListener clickListener;
+
+    public void setOnWorldClickListener(OnWorldClickListener listener) {
+        clickListener = listener;
+    }
 
     public void setItems(List<WorldItem> newItems) {
         items.clear();
@@ -39,6 +48,10 @@ public class WorldAdapter extends RecyclerView.Adapter<WorldAdapter.ViewHolder> 
         WorldItem item = items.get(position);
         Context context = holder.itemView.getContext();
         int blue = ContextCompat.getColor(context, R.color.primary_blue);
+
+        holder.itemView.setOnClickListener(v -> {
+            if (clickListener != null) clickListener.onWorldClick(item);
+        });
 
         holder.tvTitle.setText(item.getTitle());
         holder.tvDate.setText(item.getDate());

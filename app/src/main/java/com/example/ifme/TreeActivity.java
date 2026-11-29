@@ -18,11 +18,19 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import android.widget.Toast;
+
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.ifme.data.AppDatabase;
+import com.example.ifme.data.NodeEntity;
+import com.example.ifme.data.WorldDao;
+import com.example.ifme.data.WorldEntity;
+
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +43,21 @@ import java.util.UUID;
  * 확대·축소와 이동은 뷰포트에서 컨테이너 전체에 적용함.
  */
 public class TreeActivity extends AppCompatActivity {
+
+    public static final String EXTRA_WORLD_ID = "worldId";
+
+    private long worldId = -1; // -1 이면 DB 없이 열린 테스트 모드
+    private String worldTitleText = "";
+
+    private final ActivityResultLauncher<Intent> nodeSelectLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        if (result.getResultCode() != RESULT_OK || result.getData() == null) return;
+                        long id = result.getData().getLongExtra(
+                                NodeSelectActivity.RESULT_SELECTED_NODE_ID, -1);
+                        if (id != -1) applySelection(id);
+                    });
 
     private ZoomableTreeLayout viewport;
     private FrameLayout treeContainer;
@@ -77,14 +100,15 @@ public class TreeActivity extends AppCompatActivity {
                             return;
                         }
 
-                        TreeLayoutManager.Node added =
-                                addChild(pendingParent, pendingIsLeft, title);
-
-                        if (added != null) {
-                            renderTree();
-                        }
-
+                        TreeLayoutManager.Node parent = pendingParent;
+                        boolean isLeft = pendingIsLeft;
                         pendingParent = null;
+
+                        if (worldId == -1) {
+                            if (addChild(parent, isLeft, title) != null) renderTree();
+                            return;
+                        }
+                        saveChildNode(parent, isLeft, data);
                     }
             );
 
@@ -103,10 +127,16 @@ public class TreeActivity extends AppCompatActivity {
         worldTitle.setTypeface(
                 ResourcesCompat.getFont(this, R.font.pretendard_semibold)
         );
+        worldId = getIntent().getLongExtra(EXTRA_WORLD_ID, -1);
+        if (worldId != -1) {
+            worldTitle.setText("");
+            loadTreeFromDb(worldId, worldTitle);
+            return;
+        }
+
+        // worldId 없이 열린 경우(단독 테스트용): 기존처럼 Intent 값 또는 예시 데이터로 표시
         String suppliedWorldTitle = getIntent().getStringExtra("worldTitle");
         worldTitle.setText(suppliedWorldTitle == null ? "세계 제목" : suppliedWorldTitle);
-
-        // 임시 세계 데이터이며, 추후 다른 팀원이 구현한 화면의 데이터로 대체할 예정.
         String first = getIntent().getStringExtra("choice1");
         String second = getIntent().getStringExtra("choice2");
         if (first == null) first = "취업하기";
@@ -118,19 +148,140 @@ public class TreeActivity extends AppCompatActivity {
         viewport.post(this::renderTree);
     }
 
+    private void loadTreeFromDb(long worldId, TextView worldTitle) {
+        AppDatabase.IO.execute(() -> {
+            WorldDao dao = AppDatabase.get(getApplicationContext()).worldDao();
+            WorldEntity world = dao.getWorld(worldId);
+            List<NodeEntity> nodes = dao.getNodes(worldId);
+
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (world == null) {
+                    Toast.makeText(this, "세계를 찾을 수 없습니다.", Toast.LENGTH_SHORT).show();
+                    finish();
+                    return;
+                }
+                worldTitleText = world.title;
+                worldTitle.setText(world.title);
+                rootNode = buildTree(nodes);
+                viewport.post(this::renderTree);
+            });
+        });
+    }
+
+    private TreeLayoutManager.Node buildTree(List<NodeEntity> entities) {
+        TreeLayoutManager.Node root = new TreeLayoutManager.Node("root", "me");
+
+        Map<Long, TreeLayoutManager.Node> byId = new HashMap<>();
+        for (NodeEntity e : entities) {
+            byId.put(e.id, new TreeLayoutManager.Node(String.valueOf(e.id), e.title));
+        }
+        for (NodeEntity e : entities) {
+            TreeLayoutManager.Node child = byId.get(e.id);
+            TreeLayoutManager.Node parent = e.parentNodeId == null ? root : byId.get(e.parentNodeId);
+            if (parent == null) continue;
+            if (e.isLeft ? parent.left != null : parent.right != null) continue;
+            child.parent = parent;
+            if (e.isLeft) parent.left = child;
+            else parent.right = child;
+        }
+        return root;
+    }
+
+    private void saveChildNode(TreeLayoutManager.Node parent, boolean isLeft, Intent data) {
+        if (parent == null || (isLeft ? parent.left != null : parent.right != null)) return;
+
+        NodeEntity node = new NodeEntity();
+        node.worldId = worldId;
+        node.parentNodeId = parent == rootNode ? null : Long.valueOf(parent.id);
+        node.isLeft = isLeft;
+        node.title = data.getStringExtra("nodeTitle").trim();
+        ArrayList<String> values = data.getStringArrayListExtra("nodeValues");
+        if (values != null) node.values = values;
+        node.expect = nonNull(data.getStringExtra("nodeExpected"));
+        node.worry = nonNull(data.getStringExtra("nodeConcern"));
+        node.satisfaction = data.getIntExtra("nodeSatisfaction", 7);
+
+        AppDatabase.IO.execute(() -> {
+            try {
+                long newId = AppDatabase.get(getApplicationContext()).worldDao().insertNode(node);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (addChild(parent, isLeft, String.valueOf(newId), node.title) != null) {
+                        renderTree();
+                    }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this,
+                        "노드 저장에 실패했습니다. 다시 시도해주세요.", Toast.LENGTH_SHORT).show());
+            }
+        });
+    }
+
+    private static String nonNull(String s) {
+        return s == null ? "" : s;
+    }
+
     private TreeLayoutManager.Node addChild(
             TreeLayoutManager.Node parent, boolean isLeft, String title) {
+        return addChild(parent, isLeft, UUID.randomUUID().toString(), title);
+    }
+
+    private TreeLayoutManager.Node addChild(
+            TreeLayoutManager.Node parent, boolean isLeft, String id, String title) {
         if (parent == null || (isLeft ? parent.left != null : parent.right != null)) {
             return null;
         }
-        TreeLayoutManager.Node child = new TreeLayoutManager.Node(
-                UUID.randomUUID().toString(), title);
+        TreeLayoutManager.Node child = new TreeLayoutManager.Node(id, title);
         child.parent = parent;
         if (isLeft) parent.left = child;
         else parent.right = child;
         return child;
     }
-//다른 팀원 담당 화면을 대체하는 임시팝업 입니다!!
+    private void openNodeSelect(TreeLayoutManager.Node node) {
+        if (node.parent == null) return;
+
+        List<Long> ids = new ArrayList<>();
+        if (node.parent.left != null) ids.add(Long.valueOf(node.parent.left.id));
+        if (node.parent.right != null) ids.add(Long.valueOf(node.parent.right.id));
+        long[] nodeIds = new long[ids.size()];
+        for (int i = 0; i < ids.size(); i++) nodeIds[i] = ids.get(i);
+
+        long selectedId = -1;
+        if (node.parent.left != null && isOnSelectedPath(node.parent.left)) {
+            selectedId = Long.parseLong(node.parent.left.id);
+        } else if (node.parent.right != null && isOnSelectedPath(node.parent.right)) {
+            selectedId = Long.parseLong(node.parent.right.id);
+        }
+
+        Intent intent = new Intent(this, NodeSelectActivity.class);
+        intent.putExtra(NodeSelectActivity.EXTRA_WORLD_TITLE, worldTitleText);
+        intent.putExtra(NodeSelectActivity.EXTRA_NODE_IDS, nodeIds);
+        intent.putExtra(NodeSelectActivity.EXTRA_START_NODE_ID, Long.parseLong(node.id));
+        intent.putExtra(NodeSelectActivity.EXTRA_SELECTED_NODE_ID, selectedId);
+        intent.putExtra(NodeSelectActivity.EXTRA_BRANCH_NUMBER, depthOf(node));
+        nodeSelectLauncher.launch(intent);
+    }
+    private void applySelection(long nodeId) {
+        List<TreeLayoutManager.Node> nodes = new ArrayList<>();
+        collectNodes(rootNode, nodes);
+        for (TreeLayoutManager.Node n : nodes) {
+            if (n != rootNode && n.id.equals(String.valueOf(nodeId))) {
+                selectedNode = n;
+                if (n.parent != null) expandedPairs.add(n.parent);
+                renderTree();
+                return;
+            }
+        }
+    }
+
+    private int depthOf(TreeLayoutManager.Node node) {
+        int depth = 0;
+        for (TreeLayoutManager.Node c = node; c != null && c.parent != null; c = c.parent) depth++;
+        return depth;
+    }
+
+//다른 팀원 담당 화면을 대체하는 임시팝업 입니다!! (DB 없이 열린 테스트 모드에서만 사용)
     private void showNodeSummary(TreeLayoutManager.Node node) {
         new AlertDialog.Builder(this)
                 .setTitle(node.title)
@@ -175,6 +326,7 @@ public class TreeActivity extends AppCompatActivity {
 
 
     private void renderTree() {
+        if (rootNode == null) return;
         if (viewport.getWidth() <= 0 || viewport.getHeight() <= 0) return;
 
         float scale = viewport.getCurrentScale();
@@ -310,7 +462,10 @@ public class TreeActivity extends AppCompatActivity {
         titleParams.topMargin = dp(8);
         card.addView(label);
         card.addView(title, titleParams);
-        card.setOnClickListener(v -> showNodeSummary(node));
+        card.setOnClickListener(v -> {
+            if (worldId == -1) showNodeSummary(node); // DB 없는 테스트 모드는 기존 임시 팝업
+            else openNodeSelect(node);
+        });
         return card;
     }
 
