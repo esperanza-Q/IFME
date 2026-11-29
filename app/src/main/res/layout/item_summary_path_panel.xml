@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_summary_panel"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:id="@+id/tv_pill"
+        style="@style/SummaryPill"
+        tools:text="선택한 길 | 취업하기" />
+
+    <include
+        android:id="@+id/row_score"
+        layout="@layout/item_summary_score_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="15dp"
+        />
+
+    <TextView
+        android:id="@+id/tv_bullets"
+        style="@style/SummaryBody"
+        android:layout_height="0dp"
+        android:layout_marginTop="15dp"
+        android:layout_weight="1"
+        tools:text="• 실무 6개월 차 주니어 개발자\n• 매달 쌓이는 월급과 빠른 서비스 배포
+        \n• 높이 고정, 높이에 맞춰서 글자 수나 문장 수 정하면 될 거 같아요!" />
+
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tv_tag_1"
+            style="@style/SummaryTag"
+            tools:text="#실무경험" />
+
+        <TextView
+            android:id="@+id/tv_tag_2"
+            style="@style/SummaryTag"
+            android:layout_marginStart="6dp"
+            tools:text="#경제적독립" />
+
+        <TextView
+            android:id="@+id/tv_tag_3"
+            style="@style/SummaryTag"
+            android:layout_marginStart="6dp"
+            tools:text="#빠른성장" />
+    </LinearLayout>
+</LinearLayout>

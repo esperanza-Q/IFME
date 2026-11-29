@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="summary_pill_text">#FF3E5BDB</color>
+    <color name="summary_bar_track">#66C7D2FF</color>
+    <color name="summary_bar_fill">#FF2D4BC9</color>
+    <color name="summary_tag_bg">#FF3D54C9</color>
+</resources>

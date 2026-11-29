@@ -72,6 +72,10 @@
             android:name=".WorldResultActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".WorldSummaryCardActivity"
+            android:exported="false" />
+
     </application>
 
 </manifest>
