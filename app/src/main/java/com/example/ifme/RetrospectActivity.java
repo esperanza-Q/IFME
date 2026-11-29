@@ -43,7 +43,7 @@ public class RetrospectActivity extends AppCompatActivity {
     EditText etCustomValue;
     String customValue = "";
 
-    EditText etGain, etHardship, etLoss;
+    EditText etGain, etHardship;
     SeekBar sbSatisfaction;
     TextView tvLevel;
 
@@ -60,7 +60,6 @@ public class RetrospectActivity extends AppCompatActivity {
         Button btnAddValue = findViewById(R.id.btn_add_value);
         etGain = findViewById(R.id.et_gain);
         etHardship = findViewById(R.id.et_hardship);
-        etLoss = findViewById(R.id.et_loss);
         sbSatisfaction = findViewById(R.id.sb_satisfaction);
         tvLevel = findViewById(R.id.tv_level);
         btnDone = findViewById(R.id.btn_done);
@@ -99,15 +98,13 @@ public class RetrospectActivity extends AppCompatActivity {
         String nodeTitle = intent.getStringExtra("nodeTitle");
         String pastExpect = intent.getStringExtra("pastExpect");
         String pastWorry = intent.getStringExtra("pastWorry");
-        String pastGiveUp = intent.getStringExtra("pastGiveUp");
 
         if (vsTitle != null) tvVsTitle.setText(vsTitle);
         if (nodeTitle != null) tvNodeTitle.setText(nodeTitle);
 
-        // STEP 2~4: 과거 답변 + 더보기
+        // STEP 2~3: 과거 답변 + 더보기
         setupPastAnswer((TextView) findViewById(R.id.tv_past_gain), (TextView) findViewById(R.id.tv_more_gain), pastExpect);
         setupPastAnswer((TextView) findViewById(R.id.tv_past_hardship), (TextView) findViewById(R.id.tv_more_hardship), pastWorry);
-        setupPastAnswer((TextView) findViewById(R.id.tv_past_loss), (TextView) findViewById(R.id.tv_more_loss), pastGiveUp);
 
         // 회고 수정하기로 들어온 경우: 전에 썼던 내용 채우기
         boolean[] savedChips = intent.getBooleanArrayExtra("chipSelected");
@@ -128,16 +125,14 @@ public class RetrospectActivity extends AppCompatActivity {
 
         String savedGain = intent.getStringExtra("gainText");
         String savedHardship = intent.getStringExtra("hardshipText");
-        String savedLoss = intent.getStringExtra("lossText");
         if (savedGain != null) etGain.setText(savedGain);
         if (savedHardship != null) etHardship.setText(savedHardship);
-        if (savedLoss != null) etLoss.setText(savedLoss);
 
         int savedSatisfaction = intent.getIntExtra("satisfaction", 7);
         sbSatisfaction.setProgress(savedSatisfaction);
         tvLevel.setText("Lv." + savedSatisfaction);
 
-        // STEP 5: 만족도 슬라이더 (Lv.0 ~ Lv.10)
+        // STEP 4: 만족도 슬라이더 (Lv.0 ~ Lv.10)
         sbSatisfaction.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -190,7 +185,7 @@ public class RetrospectActivity extends AppCompatActivity {
         r.customValue = chipSelected[ETC_INDEX] ? customValue : "";
         r.gain = etGain.getText().toString();
         r.hardship = etHardship.getText().toString();
-        r.loss = etLoss.getText().toString();
+        r.loss = ""; // "포기하거나 잃은 것" 항목 삭제됨 (DB 구조는 유지)
         r.satisfaction = sbSatisfaction.getProgress();
 
         AppDatabase.IO.execute(() -> {
@@ -224,7 +219,6 @@ public class RetrospectActivity extends AppCompatActivity {
         outIntent.putExtra("customValue", customValue);
         outIntent.putExtra("gainText", etGain.getText().toString());
         outIntent.putExtra("hardshipText", etHardship.getText().toString());
-        outIntent.putExtra("lossText", etLoss.getText().toString());
         outIntent.putExtra("satisfaction", sbSatisfaction.getProgress());
         setResult(RESULT_OK, outIntent);
         finish();

@@ -10,7 +10,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 
-//카드 여러 장을 옆으로 넘기는 화면(ViewPager2)에 카드 내용을 채워 주는 역할
+// 카드 여러 장을 옆으로 넘기는 화면(ViewPager2)에 카드 내용을 채워 주는 역할
 public class NodeCardAdapter extends RecyclerView.Adapter<NodeCardAdapter.CardViewHolder> {
 
     ArrayList<NodeCard> cards;
@@ -42,7 +42,6 @@ public class NodeCardAdapter extends RecyclerView.Adapter<NodeCardAdapter.CardVi
         holder.tvTitle.setText(card.title);
         holder.tvExpect.setText(card.expect);
         holder.tvWorry.setText(card.worry);
-        holder.tvGiveUp.setText(card.giveUp);
         holder.tvSatisfaction.setText(card.satisfaction + "/10");
 
         // 가치 칩 3개: 가치가 있는 만큼만 보이게
@@ -78,7 +77,7 @@ public class NodeCardAdapter extends RecyclerView.Adapter<NodeCardAdapter.CardVi
     static class CardViewHolder extends RecyclerView.ViewHolder {
         TextView tvBranchNumber, tvStatus, tvTitle;
         TextView tvValue1, tvValue2, tvValue3;
-        TextView tvExpect, tvWorry, tvGiveUp, tvSatisfaction;
+        TextView tvExpect, tvWorry, tvSatisfaction;
 
         CardViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -90,7 +89,6 @@ public class NodeCardAdapter extends RecyclerView.Adapter<NodeCardAdapter.CardVi
             tvValue3 = itemView.findViewById(R.id.tv_value3);
             tvExpect = itemView.findViewById(R.id.tv_expect);
             tvWorry = itemView.findViewById(R.id.tv_worry);
-            tvGiveUp = itemView.findViewById(R.id.tv_give_up);
             tvSatisfaction = itemView.findViewById(R.id.tv_satisfaction);
         }
     }
