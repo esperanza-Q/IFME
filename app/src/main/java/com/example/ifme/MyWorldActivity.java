@@ -24,11 +24,17 @@ public class MyWorldActivity extends AppCompatActivity {
     private final WorldAdapter adapter = new WorldAdapter();
 
     // 임시 더미 데이터 (나중에 실제 데이터로 교체)
-    private final List<WorldItem> ongoingWorlds = Arrays.asList(
-            new WorldItem("내 미래 세계", "2026.02.20", "대학원 가기 vs 취업 하기", 64, 4),
-            new WorldItem("뭐 먹을까 세계", "2026.02.20", "치킨 먹기 vs 피자 먹기", 32, 7),
-            new WorldItem("어디갈까 세계", "2026.02.20", "연남동 가기 vs 의정부 가기", 8, 1),
-            new WorldItem("뭐 입을까 세계", "2026.02.20", "바지 입기 vs 치마 입기", 4, 0)
+    private final List<WorldItem> allWorlds = Arrays.asList(
+            // 진행 중인 세계
+            new WorldItem("내 진로 세계", "2026.08.20", "대학원 진학 vs 취업", 64, 3, false),
+            new WorldItem("이직 세계", "2026.06.10", "지금 회사 남기 vs 이직하기", 32, 5, false),
+            new WorldItem("내 집 마련 세계", "2026.09.15", "전세 vs 월세", 18, 2, false),
+            new WorldItem("유학 세계", "2026.11.01", "해외 유학 vs 국내 진학", 8, 1, false),
+            new WorldItem("창업 세계", "2026.11.20", "창업 도전 vs 안정적인 직장", 4, 0, false),
+
+            // 종료된 세계
+            new WorldItem("전공 선택 세계", "2026.01.05", "복수전공 vs 전공 심화", 24, 6, true),
+            new WorldItem("자취 세계", "2026.03.02", "자취하기 vs 통학하기", 12, 4, true)
     );
     private final List<WorldItem> finishedWorlds = new ArrayList<>();
 
@@ -62,8 +68,6 @@ public class MyWorldActivity extends AppCompatActivity {
 
         selectTab(true);
     }
-
-    private final List<WorldItem> allWorlds = new ArrayList<>();
 
     private void selectTab(boolean ongoing) {
         tvTabOngoing.setSelected(ongoing);

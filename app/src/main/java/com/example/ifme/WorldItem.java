@@ -11,12 +11,13 @@ public class WorldItem {
 
     public boolean isFinished() { return finished; }
 
-    public WorldItem(String title, String date, String subtitle, int nodeCount, int months) {
+    public WorldItem(String title, String date, String subtitle, int nodeCount, int months, boolean finished) {
         this.title = title;
         this.date = date;
         this.subtitle = subtitle;
         this.nodeCount = nodeCount;
         this.months = months;
+        this.finished = finished;
     }
 
     public String getTitle() { return title; }
