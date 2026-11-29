@@ -47,7 +47,7 @@ public class FooterHelper {
             icons[i].setImageResource(isSelected ? onIcons[i] : offIcons[i]);
             texts[i].setTextColor(isSelected ? selectedColor : normalColor);
         }
-//        setTabClick(activity, R.id.footerWorld, TAB_WORLD, selectedTab, WorldActivity.class);
+        setTabClick(activity, R.id.footerWorld, TAB_WORLD, selectedTab, MyWorldActivity.class);
         setTabClick(activity, R.id.footerHome, TAB_HOME, selectedTab, MainActivity.class);
         setTabClick(activity, R.id.footerMypage, TAB_MYPAGE, selectedTab, MypageActivity.class);
     }
