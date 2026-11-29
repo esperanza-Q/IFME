@@ -16,6 +16,7 @@ import androidx.viewpager2.widget.ViewPager2;
 
 import com.example.ifme.data.AppDatabase;
 import com.example.ifme.data.NodeEntity;
+import com.example.ifme.data.RetrospectEntity;
 import com.example.ifme.data.WorldDao;
 
 import java.util.ArrayList;
@@ -25,12 +26,12 @@ public class NodeSelectActivity extends AppCompatActivity {
     public static final String EXTRA_WORLD_TITLE = "worldTitle";
     public static final String EXTRA_NODE_IDS = "nodeIds";               // long[]: 보여줄 노드들 (왼쪽, 오른쪽)
     public static final String EXTRA_START_NODE_ID = "startNodeId";      // long: 처음 보여줄 노드 (누른 노드)
-    public static final String EXTRA_SELECTED_NODE_ID = "selectedNodeId"; // long: 이미 선택된 노드 (-1 = 없음)
     public static final String EXTRA_BRANCH_NUMBER = "branchNumber";     // int: 제 N 분기점
 
     public static final String RESULT_SELECTED_NODE_ID = "selectedNodeId"; // long: 선택한 노드
 
-    static final int REQUEST_RETROSPECT = 1; // 회고 화면을 열 때 쓰는 요청 번호
+    static final int REQUEST_RETROSPECT = 1;
+    static final int REQUEST_COMPARE = 2;
 
     ViewPager2 vpNodeCards;
     LinearLayout layoutIndicator;
@@ -99,13 +100,12 @@ public class NodeSelectActivity extends AppCompatActivity {
 
                 if (selectedIndex == -1) {
                     // 아직 선택 안 함 → 지금 보는 카드를 선택
-                    selectedIndex = current;
-                    adapter.setSelectedIndex(current);
-                    updateButtons(current);
-
-                    Intent result = new Intent();
-                    result.putExtra(RESULT_SELECTED_NODE_ID, cards.get(current).nodeId);
-                    setResult(RESULT_OK, result);
+                    long nodeId = cards.get(current).nodeId;
+                    if (nodeId == -1) {
+                        markSelected(current);
+                    } else {
+                        saveSelection(current, nodeId);
+                    }
                 } else if (current == selectedIndex) {
                     // 선택한 카드 → 회고 작성(수정) 화면 열기
                     openRetrospect();
@@ -117,20 +117,49 @@ public class NodeSelectActivity extends AppCompatActivity {
         btnCompare.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // TODO: 비교 화면(CompareActivity) 연결
-                Toast.makeText(getApplicationContext(), "비교 화면은 준비 중이에요", Toast.LENGTH_SHORT).show();
+                openCompare();
             }
         });
+    }
+    void saveSelection(int position, long nodeId) {
+        btnPrimary.setEnabled(false);
+        AppDatabase.IO.execute(() -> {
+            boolean ok;
+            try {
+                ok = AppDatabase.get(getApplicationContext()).worldDao()
+                        .selectNode(nodeId, System.currentTimeMillis());
+            } catch (Exception e) {
+                ok = false;
+            }
+            boolean saved = ok;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!saved) {
+                    Toast.makeText(this, "선택을 저장하지 못했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show();
+                    updateButtons(vpNodeCards.getCurrentItem());
+                    return;
+                }
+                markSelected(position);
+                Intent result = new Intent();
+                result.putExtra(RESULT_SELECTED_NODE_ID, nodeId);
+                setResult(RESULT_OK, result);
+            });
+        });
+    }
+    void markSelected(int position) {
+        selectedIndex = position;
+        adapter.setSelectedIndex(position);
+        updateButtons(vpNodeCards.getCurrentItem());
     }
 
     void loadCardsFromDb(long[] nodeIds) {
         long startNodeId = getIntent().getLongExtra(EXTRA_START_NODE_ID, -1);
-        long selectedNodeId = getIntent().getLongExtra(EXTRA_SELECTED_NODE_ID, -1);
         int branchNumber = getIntent().getIntExtra(EXTRA_BRANCH_NUMBER, 1);
 
         AppDatabase.IO.execute(() -> {
             WorldDao dao = AppDatabase.get(getApplicationContext()).worldDao();
             ArrayList<NodeCard> loaded = new ArrayList<>();
+            RetrospectEntity retrospect = null;
             for (long id : nodeIds) {
                 NodeEntity e = dao.getNode(id);
                 if (e == null) continue;
@@ -138,11 +167,15 @@ public class NodeSelectActivity extends AppCompatActivity {
                         e.values.toArray(new String[0]),
                         e.expect, e.worry, e.giveUp, e.satisfaction);
                 card.nodeId = e.id;
+                card.selected = e.selectedAt != null;
+                if (card.selected && retrospect == null) retrospect = dao.getRetrospect(e.id);
                 loaded.add(card);
             }
 
+            RetrospectEntity savedRetrospect = retrospect;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
+                if (savedRetrospect != null) applyRetrospect(savedRetrospect);
                 if (loaded.isEmpty()) {
                     Toast.makeText(this, "노드를 찾을 수 없습니다.", Toast.LENGTH_SHORT).show();
                     finish();
@@ -152,11 +185,21 @@ public class NodeSelectActivity extends AppCompatActivity {
                 int start = 0;
                 for (int i = 0; i < cards.size(); i++) {
                     if (cards.get(i).nodeId == startNodeId) start = i;
-                    if (cards.get(i).nodeId == selectedNodeId) selectedIndex = i;
+                    if (cards.get(i).selected) selectedIndex = i;
                 }
                 showCards(start);
             });
         });
+    }
+
+    void applyRetrospect(RetrospectEntity r) {
+        reviewWritten = true;
+        savedChips = RetrospectActivity.chipsFromValues(r);
+        savedCustom = r.customValue;
+        savedGain = r.gain;
+        savedHardship = r.hardship;
+        savedLoss = r.loss;
+        savedSatisfaction = r.satisfaction;
     }
 
     void showCards(int startPosition) {
@@ -200,6 +243,7 @@ public class NodeSelectActivity extends AppCompatActivity {
                 ? cards.get(0).title + " VS " + cards.get(1).title
                 : selected.title);
         intent.putExtra("nodeTitle", selected.title);
+        intent.putExtra(RetrospectActivity.EXTRA_NODE_ID, selected.nodeId);
         intent.putExtra("pastExpect", selected.expect);
         intent.putExtra("pastWorry", selected.worry);
         intent.putExtra("pastGiveUp", selected.giveUp);
@@ -216,11 +260,29 @@ public class NodeSelectActivity extends AppCompatActivity {
 
         startActivityForResult(intent, REQUEST_RETROSPECT);
     }
+    void openCompare() {
+        if (selectedIndex == -1 || !reviewWritten) return;
+        Intent intent = new Intent(getApplicationContext(), CompareActivity.class);
+        long chosenId = cards.get(selectedIndex).nodeId;
+        if (chosenId != -1) {
+            long otherId = -1;
+            for (int i = 0; i < cards.size(); i++) {
+                if (i != selectedIndex) otherId = cards.get(i).nodeId;
+            }
+            intent.putExtra(CompareActivity.EXTRA_CHOSEN_NODE_ID, chosenId);
+            intent.putExtra(CompareActivity.EXTRA_OTHER_NODE_ID, otherId);
+        }
+        startActivityForResult(intent, REQUEST_COMPARE);
+    }
 
     // 회고 화면에서 "작성 완료"를 누르고 돌아오면 실행
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_COMPARE && resultCode == CompareActivity.RESULT_BACK_TO_TREE) {
+            finish();
+            return;
+        }
         if (requestCode == REQUEST_RETROSPECT && resultCode == RESULT_OK && data != null) {
             reviewWritten = true;
 

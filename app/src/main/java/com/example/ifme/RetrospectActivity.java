@@ -13,7 +13,22 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.ifme.data.AppDatabase;
+import com.example.ifme.data.RetrospectEntity;
+
+import java.util.ArrayList;
+import java.util.List;
+
 public class RetrospectActivity extends AppCompatActivity {
+
+    public static final String EXTRA_NODE_ID = "nodeId";
+
+    static final String[] VALUE_LABELS = { "안정", "성장", "전문성", "도전", "인정",
+            "자유", "관계", "여유", "의미", "기타" };
+
+    long nodeId = -1;
+    boolean saving = false;
+    Button btnDone;
 
     // STEP 1 가치 칩 10개 (마지막 10번째가 "기타")
     Integer[] chipIds = { R.id.chip1, R.id.chip2, R.id.chip3, R.id.chip4, R.id.chip5,
@@ -48,7 +63,7 @@ public class RetrospectActivity extends AppCompatActivity {
         etLoss = findViewById(R.id.et_loss);
         sbSatisfaction = findViewById(R.id.sb_satisfaction);
         tvLevel = findViewById(R.id.tv_level);
-        Button btnDone = findViewById(R.id.btn_done);
+        btnDone = findViewById(R.id.btn_done);
 
         // 칩 10개 찾기 + 클릭 설정
         for (int i = 0; i < chipIds.length; i++) {
@@ -79,6 +94,7 @@ public class RetrospectActivity extends AppCompatActivity {
 
         // 노드 선택 화면에서 넘겨준 값 받기
         Intent intent = getIntent();
+        nodeId = intent.getLongExtra(EXTRA_NODE_ID, -1);
         String vsTitle = intent.getStringExtra("vsTitle");
         String nodeTitle = intent.getStringExtra("nodeTitle");
         String pastExpect = intent.getStringExtra("pastExpect");
@@ -155,20 +171,88 @@ public class RetrospectActivity extends AppCompatActivity {
                     return;
                 }
 
-                // TODO: 회고 내용 서버에 저장
-                Toast.makeText(getApplicationContext(), "회고가 저장되었어요", Toast.LENGTH_SHORT).show();
-
-                Intent outIntent = new Intent();
-                outIntent.putExtra("chipSelected", chipSelected);
-                outIntent.putExtra("customValue", customValue);
-                outIntent.putExtra("gainText", etGain.getText().toString());
-                outIntent.putExtra("hardshipText", etHardship.getText().toString());
-                outIntent.putExtra("lossText", etLoss.getText().toString());
-                outIntent.putExtra("satisfaction", sbSatisfaction.getProgress());
-                setResult(RESULT_OK, outIntent);
-                finish();
+                if (saving) return;
+                if (nodeId == -1) {
+                    finishWithResult();
+                } else {
+                    saveToDb();
+                }
             }
         });
+    }
+    void saveToDb() {
+        saving = true;
+        btnDone.setEnabled(false);
+
+        RetrospectEntity r = new RetrospectEntity();
+        r.nodeId = nodeId;
+        r.values = selectedValues();
+        r.customValue = chipSelected[ETC_INDEX] ? customValue : "";
+        r.gain = etGain.getText().toString();
+        r.hardship = etHardship.getText().toString();
+        r.loss = etLoss.getText().toString();
+        r.satisfaction = sbSatisfaction.getProgress();
+
+        AppDatabase.IO.execute(() -> {
+            boolean ok;
+            try {
+                AppDatabase.get(getApplicationContext()).worldDao()
+                        .saveRetrospect(r, System.currentTimeMillis());
+                ok = true;
+            } catch (Exception e) {
+                ok = false;
+            }
+            boolean saved = ok;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!saved) {
+                    saving = false;
+                    btnDone.setEnabled(true);
+                    Toast.makeText(this, "회고를 저장하지 못했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                finishWithResult();
+            });
+        });
+    }
+
+    void finishWithResult() {
+        Toast.makeText(getApplicationContext(), "회고가 저장되었어요", Toast.LENGTH_SHORT).show();
+
+        Intent outIntent = new Intent();
+        outIntent.putExtra("chipSelected", chipSelected);
+        outIntent.putExtra("customValue", customValue);
+        outIntent.putExtra("gainText", etGain.getText().toString());
+        outIntent.putExtra("hardshipText", etHardship.getText().toString());
+        outIntent.putExtra("lossText", etLoss.getText().toString());
+        outIntent.putExtra("satisfaction", sbSatisfaction.getProgress());
+        setResult(RESULT_OK, outIntent);
+        finish();
+    }
+    List<String> selectedValues() {
+        List<String> values = new ArrayList<>();
+        for (int i = 0; i < chipSelected.length; i++) {
+            if (!chipSelected[i]) continue;
+            values.add(i == ETC_INDEX ? customValue : VALUE_LABELS[i]);
+        }
+        return values;
+    }
+    static boolean[] chipsFromValues(RetrospectEntity r) {
+        boolean[] selected = new boolean[VALUE_LABELS.length];
+        for (String value : r.values) {
+            boolean matched = false;
+            if (!(r.customValue.length() > 0 && value.equals(r.customValue))) {
+                for (int i = 0; i < ETC_INDEX; i++) {
+                    if (VALUE_LABELS[i].equals(value)) {
+                        selected[i] = true;
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+            if (!matched) selected[ETC_INDEX] = true;
+        }
+        return selected;
     }
 
     // 칩 하나를 선택하거나 해제

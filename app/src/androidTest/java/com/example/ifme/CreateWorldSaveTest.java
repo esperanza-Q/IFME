@@ -324,11 +324,442 @@ public class CreateWorldSaveTest {
         assertEquals("하위 노드", child.title);
         assertEquals(Long.valueOf(main2Id), child.parentNodeId);
         assertEquals("하위 기대", child.expect);
+        assertNotNull("'선택'한 메인2 는 DB에 선택으로 기록돼야 함", dao.getNode(main2Id).selectedAt);
 
         // 트리를 새로 열어도 하위 노드가 남아 있어야 함
         try (ActivityScenario<TreeActivity> again = ActivityScenario.launch(open)) {
             assertTreeShows(waitForResumed(TreeActivity.class), world.title, "메인1", "메인2", "하위 노드");
         }
+    }
+
+    /** 홈 화면에 최근 만든 세계 3개가 최신순으로 나오고, 카드를 누르면 그 세계 트리가 열려야 함. */
+    @Test
+    public void home_showsRecentThreeWorlds_andOpensTree() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        WorldDao dao = AppDatabase.get(context).worldDao();
+        for (int i = 1; i <= 4; i++) {
+            WorldEntity w = new WorldEntity();
+            w.title = "세계" + i;
+            w.choice1 = "A" + i;
+            w.choice2 = "B" + i;
+            w.createdAt = 1000L * i; // 세계4 가 가장 최근
+            NodeEntity a = new NodeEntity();
+            a.title = "A" + i;
+            NodeEntity b = new NodeEntity();
+            b.title = "B" + i;
+            dao.insertWorldWithMainNodes(w, a, b);
+        }
+
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            List<String> titles = new java.util.ArrayList<>();
+            String[] firstCard = new String[3];
+            for (int i = 0; i < 50 && titles.size() < 3; i++) {
+                Thread.sleep(100);
+                scenario.onActivity(a -> {
+                    titles.clear();
+                    android.view.ViewGroup c = a.findViewById(R.id.layout_recent_worlds);
+                    for (int k = 0; k < c.getChildCount(); k++) {
+                        titles.add(text(c.getChildAt(k), R.id.tv_home_world_title));
+                    }
+                    if (c.getChildCount() > 0) {
+                        firstCard[0] = text(c.getChildAt(0), R.id.tv_home_world_subtitle);
+                        firstCard[1] = text(c.getChildAt(0), R.id.tv_home_world_node_count);
+                        firstCard[2] = String.valueOf(a.findViewById(R.id.tv_recent_empty).getVisibility());
+                    }
+                });
+            }
+            assertEquals(Arrays.asList("세계4", "세계3", "세계2"), titles);
+            assertEquals("A4 vs B4", firstCard[0]);
+            assertEquals("2개", firstCard[1]);
+            assertEquals(String.valueOf(android.view.View.GONE), firstCard[2]);
+
+            scenario.onActivity(a -> ((android.view.ViewGroup) a.findViewById(R.id.layout_recent_worlds))
+                    .getChildAt(0).performClick());
+            TreeActivity tree = waitForResumed(TreeActivity.class);
+            assertNotNull(tree);
+            assertTreeShows(tree, "세계4", "A4", "B4");
+        }
+    }
+
+    /** 세계가 없으면 홈에 안내 문구가 나와야 함. */
+    @Test
+    public void home_showsEmptyMessage_whenNoWorlds() throws Exception {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            int[] visibility = {-1};
+            for (int i = 0; i < 30 && visibility[0] != android.view.View.VISIBLE; i++) {
+                Thread.sleep(100);
+                scenario.onActivity(a -> visibility[0] = a.findViewById(R.id.tv_recent_empty).getVisibility());
+            }
+            assertEquals(android.view.View.VISIBLE, visibility[0]);
+        }
+    }
+
+    /**
+     * '선택'을 누르면 DB에 기록되고, 트리를 다시 열어도
+     * 선택 경로와 '+' 버튼, 노드 선택 화면의 '선택됨' 상태가 그대로 남아 있어야 함.
+     */
+    @Test
+    public void nodeSelection_isSavedAndRestored() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        WorldDao dao = AppDatabase.get(context).worldDao();
+        WorldEntity world = new WorldEntity();
+        world.title = "선택 저장 테스트";
+        world.createdAt = System.currentTimeMillis();
+        NodeEntity m1 = new NodeEntity();
+        m1.title = "메인1";
+        NodeEntity m2 = new NodeEntity();
+        m2.title = "메인2";
+        long worldId = dao.insertWorldWithMainNodes(world, m1, m2);
+        long main1Id = dao.getNodes(worldId).get(0).id;
+        long main2Id = dao.getNodes(worldId).get(1).id;
+
+        Intent open = new Intent(context, TreeActivity.class);
+        open.putExtra(TreeActivity.EXTRA_WORLD_ID, worldId);
+
+        // 1) 처음 열면 '+' 가 없음 → 메인1 눌러서 '선택'
+        try (ActivityScenario<TreeActivity> scenario = ActivityScenario.launch(open)) {
+            TreeActivity tree = waitForResumed(TreeActivity.class);
+            assertTreeShows(tree, world.title, "메인1", "메인2");
+            assertEquals(0, countPlus(tree));
+
+            runOnMain(() -> findCard(tree.findViewById(R.id.treeContainer), "메인1").performClick());
+            NodeSelectActivity select = waitForResumed(NodeSelectActivity.class);
+            waitForCards(select);
+            runOnMain(() -> select.findViewById(R.id.btn_primary).performClick());
+
+            // DB에 기록될 때까지 대기
+            NodeEntity saved = null;
+            for (int i = 0; i < 50; i++) {
+                Thread.sleep(100);
+                saved = dao.getNode(main1Id);
+                if (saved.selectedAt != null) break;
+            }
+            assertNotNull("선택이 DB에 저장되어야 함", saved.selectedAt);
+            assertNull("형제는 선택되지 않아야 함", dao.getNode(main2Id).selectedAt);
+            runOnMain(select::finish);
+        }
+
+        // 2) 트리를 새로 열면 선택 상태가 복원돼야 함 ('+' 버튼 2개: 메인1, 메인2 아래)
+        try (ActivityScenario<TreeActivity> scenario = ActivityScenario.launch(open)) {
+            TreeActivity tree = waitForResumed(TreeActivity.class);
+            assertTreeShows(tree, world.title, "메인1", "메인2");
+            int plusCount = 0;
+            for (int i = 0; i < 30 && plusCount == 0; i++) {
+                Thread.sleep(100);
+                plusCount = countPlus(tree);
+            }
+            assertTrue("다시 열어도 '+' 버튼이 보여야 함", plusCount >= 2);
+
+            // 3) 형제(메인2)를 열면 '선택됨'은 메인1 이고, 메인2 는 선택할 수 없어야 함
+            runOnMain(() -> findCard(tree.findViewById(R.id.treeContainer), "메인2").performClick());
+            NodeSelectActivity select = waitForResumed(NodeSelectActivity.class);
+            waitForCards(select);
+            String[] state = new String[3];
+            runOnMain(() -> {
+                androidx.viewpager2.widget.ViewPager2 vp = select.findViewById(R.id.vp_node_cards);
+                androidx.recyclerview.widget.RecyclerView rv =
+                        (androidx.recyclerview.widget.RecyclerView) vp.getChildAt(0);
+                state[0] = text(rv.findViewHolderForAdapterPosition(0).itemView, R.id.tv_status);
+                state[1] = text(rv.findViewHolderForAdapterPosition(1).itemView, R.id.tv_status);
+                state[2] = String.valueOf(select.findViewById(R.id.btn_primary).isEnabled());
+            });
+            assertEquals("선택됨", state[0]);
+            assertEquals("미선택", state[1]);
+            assertEquals("false", state[2]); // 메인2 카드에서는 선택 버튼 비활성
+            runOnMain(select::finish);
+        }
+
+        // 4) DB 단에서도 형제 중복 선택은 거부
+        assertTrue(!dao.selectNode(main2Id, System.currentTimeMillis()));
+        assertNull(dao.getNode(main2Id).selectedAt);
+    }
+
+    /** 선택한 노드에 회고를 쓰면 DB에 저장되고, 다시 열면 '회고 수정하기'로 내용이 채워지고, 수정도 저장됨. */
+    @Test
+    public void retrospect_isSavedAndRestored_andEditable() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        WorldDao dao = AppDatabase.get(context).worldDao();
+        WorldEntity world = new WorldEntity();
+        world.title = "회고 저장 테스트";
+        world.createdAt = System.currentTimeMillis();
+        NodeEntity m1 = new NodeEntity();
+        m1.title = "메인1";
+        NodeEntity m2 = new NodeEntity();
+        m2.title = "메인2";
+        long worldId = dao.insertWorldWithMainNodes(world, m1, m2);
+        long main1Id = dao.getNodes(worldId).get(0).id;
+        long main2Id = dao.getNodes(worldId).get(1).id;
+        assertTrue(dao.selectNode(main1Id, System.currentTimeMillis()));
+
+        Intent open = new Intent(context, NodeSelectActivity.class);
+        open.putExtra(NodeSelectActivity.EXTRA_WORLD_TITLE, world.title);
+        open.putExtra(NodeSelectActivity.EXTRA_NODE_IDS, new long[] { main1Id, main2Id });
+        open.putExtra(NodeSelectActivity.EXTRA_START_NODE_ID, main1Id);
+
+        // 1) 회고 작성 → 저장
+        try (ActivityScenario<NodeSelectActivity> scenario = ActivityScenario.launch(open)) {
+            NodeSelectActivity select = waitForResumed(NodeSelectActivity.class);
+            waitForCards(select);
+            assertEquals("회고 작성하기", text(select.getWindow().getDecorView(), R.id.btn_primary));
+            runOnMain(() -> select.findViewById(R.id.btn_primary).performClick());
+
+            RetrospectActivity retro = waitForResumed(RetrospectActivity.class);
+            assertNotNull(retro);
+            runOnMain(() -> {
+                retro.chips[0].performClick();                     // 안정
+                retro.chips[RetrospectActivity.ETC_INDEX].performClick(); // 기타
+                retro.etCustomValue.setText("건강");
+                retro.findViewById(R.id.btn_add_value).performClick();
+                retro.etGain.setText("얻은 것");
+                retro.etHardship.setText("힘든 것");
+                retro.etLoss.setText("잃은 것");
+                retro.sbSatisfaction.setProgress(4);
+                retro.findViewById(R.id.btn_done).performClick();
+            });
+            com.example.ifme.data.RetrospectEntity saved = waitForRetrospect(dao, main1Id, "얻은 것");
+            assertEquals(Arrays.asList("안정", "건강"), saved.values);
+            assertEquals("건강", saved.customValue);
+            assertEquals("힘든 것", saved.hardship);
+            assertEquals("잃은 것", saved.loss);
+            assertEquals(4, saved.satisfaction);
+            assertEquals(1, dao.countRetrospects(worldId));
+        }
+
+        long firstCreatedAt = dao.getRetrospect(main1Id).createdAt;
+
+        // 2) 노드 선택 화면을 새로 열면 '회고 수정하기' + 전에 쓴 내용이 채워짐 → 수정 저장
+        try (ActivityScenario<NodeSelectActivity> scenario = ActivityScenario.launch(open)) {
+            NodeSelectActivity select = waitForResumed(NodeSelectActivity.class);
+            waitForCards(select);
+            assertEquals("회고 수정하기", text(select.getWindow().getDecorView(), R.id.btn_primary));
+            runOnMain(() -> select.findViewById(R.id.btn_primary).performClick());
+
+            RetrospectActivity retro = waitForResumed(RetrospectActivity.class);
+            String[] state = new String[6];
+            runOnMain(() -> {
+                state[0] = retro.etGain.getText().toString();
+                state[1] = String.valueOf(retro.chipSelected[0]);
+                state[2] = String.valueOf(retro.chipSelected[RetrospectActivity.ETC_INDEX]);
+                state[3] = retro.chips[RetrospectActivity.ETC_INDEX].getText().toString();
+                state[4] = String.valueOf(retro.sbSatisfaction.getProgress());
+                state[5] = String.valueOf(retro.chipSelected[1]);
+            });
+            assertEquals("얻은 것", state[0]);
+            assertEquals("true", state[1]);
+            assertEquals("true", state[2]);
+            assertEquals("건강", state[3]);
+            assertEquals("4", state[4]);
+            assertEquals("false", state[5]);
+
+            runOnMain(() -> {
+                retro.etGain.setText("고친 얻은 것");
+                retro.findViewById(R.id.btn_done).performClick();
+            });
+            com.example.ifme.data.RetrospectEntity edited = waitForRetrospect(dao, main1Id, "고친 얻은 것");
+            assertEquals(Arrays.asList("안정", "건강"), edited.values);
+            assertEquals(firstCreatedAt, edited.createdAt);
+            assertTrue(edited.updatedAt >= edited.createdAt);
+            assertEquals(1, dao.countRetrospects(worldId));
+        }
+    }
+
+    /** 비교하기: 선택 노드의 예상/회고, 형제 노드의 예상이 DB에서 채워지고, '트리로 돌아가기'로 노드 선택 화면도 닫힘. */
+    @Test
+    public void compare_showsDbData_andBackToTreeClosesNodeSelect() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        WorldDao dao = AppDatabase.get(context).worldDao();
+        WorldEntity world = new WorldEntity();
+        world.title = "비교 테스트";
+        world.createdAt = System.currentTimeMillis();
+        NodeEntity m1 = new NodeEntity();
+        m1.title = "취업";
+        m1.expect = "돈 벌기\n경력 쌓기";
+        m1.worry = "적성";
+        m1.values = Arrays.asList("안정", "성장");
+        m1.satisfaction = 8;
+        NodeEntity m2 = new NodeEntity();
+        m2.title = "대학원";
+        m2.expect = "전문성";
+        m2.worry = "수입 없음";
+        m2.values = Arrays.asList("전문성", "성장");
+        m2.satisfaction = 6;
+        long worldId = dao.insertWorldWithMainNodes(world, m1, m2);
+        long main1Id = dao.getNodes(worldId).get(0).id;
+        long main2Id = dao.getNodes(worldId).get(1).id;
+        assertTrue(dao.selectNode(main1Id, System.currentTimeMillis()));
+        com.example.ifme.data.RetrospectEntity r = new com.example.ifme.data.RetrospectEntity();
+        r.nodeId = main1Id;
+        r.values = Arrays.asList("안정", "관계");
+        r.gain = "월급";
+        r.hardship = "야근";
+        r.satisfaction = 5;
+        dao.saveRetrospect(r, System.currentTimeMillis());
+
+        Intent open = new Intent(context, NodeSelectActivity.class);
+        open.putExtra(NodeSelectActivity.EXTRA_WORLD_TITLE, world.title);
+        open.putExtra(NodeSelectActivity.EXTRA_NODE_IDS, new long[] { main1Id, main2Id });
+        open.putExtra(NodeSelectActivity.EXTRA_START_NODE_ID, main1Id);
+
+        // 마지막에 화면이 스스로 닫히므로 scenario.close() 를 부르지 않음
+        ActivityScenario.launch(open);
+        {
+            NodeSelectActivity select = waitForResumed(NodeSelectActivity.class);
+            waitForCards(select);
+            boolean[] enabled = {false};
+            runOnMain(() -> enabled[0] = select.findViewById(R.id.btn_compare).isEnabled());
+            assertTrue("회고가 있으면 비교하기 버튼이 켜져야 함", enabled[0]);
+            runOnMain(() -> select.findViewById(R.id.btn_compare).performClick());
+
+            CompareActivity compare = waitForResumed(CompareActivity.class);
+            assertNotNull(compare);
+            android.view.View root = compare.getWindow().getDecorView();
+
+            // 탭 0: 예상 vs 현실
+            String left = waitForText(compare, R.id.compareCardLeft, "만족도 8/10");
+            assertTrue(left, left.contains("취업") && left.contains("돈 벌기") && left.contains("경력 쌓기")
+                    && left.contains("적성"));
+            StringBuilder right = new StringBuilder();
+            runOnMain(() -> collectTexts(compare.findViewById(R.id.compareCardRight), right));
+            assertTrue(right.toString(), right.toString().contains("월급") && right.toString().contains("야근")
+                    && right.toString().contains("만족도 5/10"));
+            assertEquals("성장", text(root, R.id.compareVennLeftOnly));
+            assertEquals("안정", text(root, R.id.compareVennBoth));
+            assertEquals("관계", text(root, R.id.compareVennRightOnly));
+
+            // 탭 1: 현실 vs 평행세계 (고르지 않은 '대학원'의 예상)
+            runOnMain(() -> compare.findViewById(R.id.compareTabParallel).performClick());
+            StringBuilder parallel = new StringBuilder();
+            runOnMain(() -> collectTexts(compare.findViewById(R.id.compareCardRight), parallel));
+            assertTrue(parallel.toString(), parallel.toString().contains("대학원")
+                    && parallel.toString().contains("수입 없음") && parallel.toString().contains("만족도 6/10"));
+            assertEquals("안정\n관계", text(root, R.id.compareVennLeftOnly));
+            assertEquals("", text(root, R.id.compareVennBoth));
+            assertEquals("전문성\n성장", text(root, R.id.compareVennRightOnly));
+
+            // 트리로 돌아가기 → 비교 화면과 노드 선택 화면 모두 닫힘
+            runOnMain(() -> compare.findViewById(R.id.compareBtnBackToTree).performClick());
+            for (int i = 0; i < 50 && !select.isFinishing() && !select.isDestroyed(); i++) Thread.sleep(100);
+            assertTrue("노드 선택 화면도 닫혀야 함", select.isFinishing() || select.isDestroyed());
+        }
+    }
+
+    /** 결과 화면 요약 카드: 회고한 노드 수(그 세계 것만), 생성한 노드 수, 제목, 메인 노드가 DB 값으로 나옴. */
+    @Test
+    public void worldResult_showsRetrospectCountFromDb() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        WorldDao dao = AppDatabase.get(context).worldDao();
+        long worldId = insertTestWorld(dao, "결과 테스트", "메인1", "메인2");
+        long main1Id = dao.getNodes(worldId).get(0).id;
+        NodeEntity child = new NodeEntity();
+        child.worldId = worldId;
+        child.parentNodeId = main1Id;
+        child.isLeft = true;
+        child.title = "하위";
+        long childId = dao.insertNode(child);
+        assertTrue(dao.selectNode(main1Id, 1000));
+        assertTrue(dao.selectNode(childId, 2000));
+        saveTestRetrospect(dao, main1Id);
+        saveTestRetrospect(dao, childId);
+
+        // 다른 세계의 회고는 세지 않아야 함
+        long otherWorld = insertTestWorld(dao, "다른 세계", "A", "B");
+        long otherMain = dao.getNodes(otherWorld).get(0).id;
+        assertTrue(dao.selectNode(otherMain, 3000));
+        saveTestRetrospect(dao, otherMain);
+
+        Intent open = new Intent(context, WorldResultActivity.class);
+        open.putExtra(WorldResultActivity.EXTRA_WORLD_ID, worldId);
+        try (ActivityScenario<WorldResultActivity> scenario = ActivityScenario.launch(open)) {
+            WorldResultActivity result = waitForResumed(WorldResultActivity.class);
+            String retro = "";
+            for (int i = 0; i < 50 && !retro.equals("2 개"); i++) {
+                Thread.sleep(100);
+                retro = text(result.getWindow().getDecorView(), R.id.tv_retro_count);
+            }
+            android.view.View root = result.getWindow().getDecorView();
+            assertEquals("2 개", retro);
+            assertEquals("3 개", text(root, R.id.tv_node_count));
+            assertEquals("0 개월", text(root, R.id.tv_months));
+            assertEquals("결과 테스트", text(root, R.id.tv_world_title));
+            assertEquals("메인1 vs 메인2", text(root, R.id.tv_main_node));
+        }
+    }
+
+    private static long insertTestWorld(WorldDao dao, String title, String c1, String c2) {
+        WorldEntity world = new WorldEntity();
+        world.title = title;
+        world.choice1 = c1;
+        world.choice2 = c2;
+        world.createdAt = System.currentTimeMillis();
+        NodeEntity n1 = new NodeEntity();
+        n1.title = c1;
+        NodeEntity n2 = new NodeEntity();
+        n2.title = c2;
+        return dao.insertWorldWithMainNodes(world, n1, n2);
+    }
+
+    private static void saveTestRetrospect(WorldDao dao, long nodeId) {
+        com.example.ifme.data.RetrospectEntity r = new com.example.ifme.data.RetrospectEntity();
+        r.nodeId = nodeId;
+        r.gain = "회고 " + nodeId;
+        dao.saveRetrospect(r, System.currentTimeMillis());
+    }
+
+    // 화면의 view(id) 안 글자에 expected 가 나타날 때까지 기다렸다가 전체 글자를 돌려줌
+    private static String waitForText(android.app.Activity a, int id, String expected) throws Exception {
+        String[] t = {""};
+        for (int i = 0; i < 50; i++) {
+            Thread.sleep(100);
+            runOnMain(() -> {
+                StringBuilder sb = new StringBuilder();
+                collectTexts(a.findViewById(id), sb);
+                t[0] = sb.toString();
+            });
+            if (t[0].contains(expected)) return t[0];
+        }
+        throw new AssertionError("'" + expected + "' 가 보이지 않음: " + t[0]);
+    }
+
+    // 회고의 gain 이 expectedGain 으로 저장될 때까지 대기
+    private static com.example.ifme.data.RetrospectEntity waitForRetrospect(
+            WorldDao dao, long nodeId, String expectedGain) throws Exception {
+        com.example.ifme.data.RetrospectEntity r = null;
+        for (int i = 0; i < 50; i++) {
+            Thread.sleep(100);
+            r = dao.getRetrospect(nodeId);
+            if (r != null && expectedGain.equals(r.gain)) return r;
+        }
+        throw new AssertionError("회고가 DB에 저장되지 않음: " + (r == null ? "null" : r.gain));
+    }
+
+    private static int countPlus(TreeActivity tree) {
+        int[] n = {0};
+        runOnMain(() -> {
+            android.view.ViewGroup c = tree.findViewById(R.id.treeContainer);
+            for (int i = 0; i < c.getChildCount(); i++) {
+                android.view.View v = c.getChildAt(i);
+                if (v instanceof android.widget.TextView
+                        && "+".contentEquals(((android.widget.TextView) v).getText())) n[0]++;
+            }
+        });
+        return n[0];
+    }
+
+    // 노드 선택 화면이 DB에서 카드를 다 불러올 때까지 대기
+    private static void waitForCards(NodeSelectActivity select) throws Exception {
+        for (int i = 0; i < 50; i++) {
+            Thread.sleep(100);
+            boolean[] ready = {false};
+            runOnMain(() -> {
+                androidx.viewpager2.widget.ViewPager2 vp = select.findViewById(R.id.vp_node_cards);
+                if (vp.getAdapter() == null) return;
+                androidx.recyclerview.widget.RecyclerView rv =
+                        (androidx.recyclerview.widget.RecyclerView) vp.getChildAt(0);
+                ready[0] = rv.findViewHolderForAdapterPosition(vp.getCurrentItem()) != null;
+            });
+            if (ready[0]) return;
+        }
+        throw new AssertionError("노드 카드를 불러오지 못함");
     }
 
     private static void runOnMain(Runnable r) {
@@ -357,6 +788,8 @@ public class CreateWorldSaveTest {
 
     // card 의 가로 범위 안에 있고 card 보다 아래에 있는 '+' 버튼 찾기
     private static android.view.View findPlusUnder(android.view.ViewGroup container, android.view.View card) {
+        // 트리를 다시 그리는 중이면 위치가 아직 0 이라 엉뚱한 '+' 를 고를 수 있으므로, 배치가 끝난 뒤에만 찾음
+        if (card == null || card.getWidth() == 0 || container.isLayoutRequested()) return null;
         for (int i = 0; i < container.getChildCount(); i++) {
             android.view.View v = container.getChildAt(i);
             if (!(v instanceof android.widget.TextView)
