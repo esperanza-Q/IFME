@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/tv_label"
+        style="@style/ResultRowLabel"
+        android:layout_width="48dp"
+        android:gravity="center"
+        tools:text="예상" />
+
+    <TextView
+        android:id="@+id/tv_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_result_text_card"
+        android:fontFamily="@font/pretendard_medium"
+        android:gravity="center_vertical"
+        android:lineSpacingExtra="3dp"
+        android:minHeight="56dp"
+        android:paddingStart="16dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="14dp"
+        android:textColor="@color/white"
+        android:textSize="12sp"
+        tools:text="취업 후 경제적으로 안정되고 원하는 분야에서 경력을 쌓을 수 있을 것이라 기대했다." />
+
+</LinearLayout>
