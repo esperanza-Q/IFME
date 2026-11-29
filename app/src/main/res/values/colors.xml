@@ -4,4 +4,11 @@
     <color name="white">#FFFFFFFF</color>
     <color name="purple1">#4460D1</color>
     <color name="footer_gray">#C5C8CE</color>
+    <color name="primary_blue">#FF4361DE</color>
+    <color name="primary_lilac">#FFB9A9D9</color>
+    <color name="border_light">#FFE6E6EE</color>
+    <color name="gray_inactive">#FFB0B0BC</color>
+    <color name="gray_date">#FFBDBDC8</color>
+    <color name="text_sub">#FF555555</color>
+    <color name="text_label">#FF8A8A98</color>
 </resources>

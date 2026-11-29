@@ -64,6 +64,10 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".MyWorldActivity"
+            android:exported="false" />
+
     </application>
 
 </manifest>
