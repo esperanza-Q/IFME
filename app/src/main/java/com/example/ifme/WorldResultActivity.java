@@ -8,6 +8,7 @@ import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -18,7 +19,16 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import com.example.ifme.data.AppDatabase;
+import com.example.ifme.data.NodeEntity;
+import com.example.ifme.data.WorldDao;
+import com.example.ifme.data.WorldEntity;
+
+import java.util.List;
+
 public class WorldResultActivity extends AppCompatActivity {
+
+    public static final String EXTRA_WORLD_ID = "worldId";
 
     private static final int TAB_EXPECT = 0;    // 예상 vs 현실
     private static final int TAB_PARALLEL = 1;  // 현실 vs 평행세계
@@ -73,7 +83,12 @@ public class WorldResultActivity extends AppCompatActivity {
         findViewById(R.id.btn_back).setOnClickListener(v -> finish());
         findViewById(R.id.btn_home).setOnClickListener(v -> goHome());
 
-        bindSummary();
+        long worldId = getIntent().getLongExtra(EXTRA_WORLD_ID, -1);
+        if (worldId == -1) {
+            bindSummary();
+        } else {
+            loadSummaryFromDb(worldId);
+        }
 
         tabExpect = findViewById(R.id.tab_expect);
         tabParallel = findViewById(R.id.tab_parallel);
@@ -83,7 +98,41 @@ public class WorldResultActivity extends AppCompatActivity {
         showTab(TAB_EXPECT);
     }
 
-    // 위쪽 제목과 요약 카드 (탭과 상관없이 고정)
+    private void loadSummaryFromDb(long worldId) {
+        AppDatabase.IO.execute(() -> {
+            WorldDao dao = AppDatabase.get(getApplicationContext()).worldDao();
+            WorldEntity world = dao.getWorld(worldId);
+            List<NodeEntity> nodes = world == null ? null : dao.getNodes(worldId);
+            int retroCount = world == null ? 0 : dao.countRetrospects(worldId);
+
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (world == null) {
+                    Toast.makeText(this, "세계를 찾을 수 없어요.", Toast.LENGTH_SHORT).show();
+                    finish();
+                    return;
+                }
+                // 메인 노드 중 선택한 쪽을 앞에(파란색), 아직 안 골랐으면 선택지1 vs 선택지2
+                NodeEntity chosen = null, other = null;
+                for (NodeEntity n : nodes) {
+                    if (n.parentNodeId != null) continue;
+                    if (n.selectedAt != null && chosen == null) chosen = n;
+                    else other = n;
+                }
+                CharSequence mainNode = chosen != null
+                        ? mainNodeText(chosen.title, other != null ? other.title : "")
+                        : world.choice1 + " vs " + world.choice2;
+
+                ((TextView) findViewById(R.id.tv_world_title)).setText(world.title);
+                ((TextView) findViewById(R.id.tv_main_node)).setText(mainNode);
+                ((TextView) findViewById(R.id.tv_months))
+                        .setText(numberWithUnit(MyWorldActivity.monthsSince(world.createdAt), "개월"));
+                ((TextView) findViewById(R.id.tv_node_count)).setText(numberWithUnit(nodes.size(), "개"));
+                ((TextView) findViewById(R.id.tv_retro_count)).setText(numberWithUnit(retroCount, "개"));
+            });
+        });
+    }
+
     private void bindSummary() {
         ((TextView) findViewById(R.id.tv_world_title)).setText("어쩌고저쩌고세계");
         ((TextView) findViewById(R.id.tv_main_node)).setText(mainNodeText("취업하기", "대학원 진학"));

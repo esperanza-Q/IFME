@@ -2,6 +2,7 @@ package com.example.ifme.data;
 
 import androidx.room.Dao;
 import androidx.room.Insert;
+import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
 import androidx.room.Transaction;
 
@@ -16,7 +17,6 @@ public abstract class WorldDao {
     @Insert
     public abstract long insertNode(NodeEntity node);
 
-    /** 세계와 메인 노드 2개를 한 번에 저장함. 중간에 실패하면 전부 취소됨. 새 세계 id 를 돌려줌. */
     @Transaction
     public long insertWorldWithMainNodes(WorldEntity world, NodeEntity node1, NodeEntity node2) {
         long worldId = insertWorld(world);
@@ -34,11 +34,18 @@ public abstract class WorldDao {
     @Query("SELECT * FROM worlds ORDER BY createdAt DESC")
     public abstract List<WorldEntity> getAllWorlds();
 
-    /** 내 월드 목록: 모든 세계를 최신순으로, 각 세계의 노드 개수와 함께 가져옴. */
     @Query("SELECT worlds.*, "
             + "(SELECT COUNT(*) FROM nodes WHERE nodes.worldId = worlds.id) AS nodeCount "
             + "FROM worlds ORDER BY createdAt DESC")
     public abstract List<WorldWithNodeCount> getWorldsWithNodeCount();
+
+    @Query("SELECT worlds.*, "
+            + "(SELECT COUNT(*) FROM nodes WHERE nodes.worldId = worlds.id) AS nodeCount "
+            + "FROM worlds ORDER BY createdAt DESC, id DESC LIMIT :limit")
+    public abstract List<WorldWithNodeCount> getRecentWorldsWithNodeCount(int limit);
+
+    @Query("SELECT COUNT(*) FROM worlds WHERE finished = :finished")
+    public abstract int countWorlds(boolean finished);
 
     @Query("SELECT * FROM worlds WHERE id = :worldId")
     public abstract WorldEntity getWorld(long worldId);
@@ -49,6 +56,40 @@ public abstract class WorldDao {
     @Query("SELECT * FROM nodes WHERE id = :nodeId")
     public abstract NodeEntity getNode(long nodeId);
 
+    @Query("SELECT COUNT(*) FROM nodes WHERE worldId = :worldId AND parentNodeId IS :parentNodeId "
+            + "AND id != :nodeId AND selectedAt IS NOT NULL")
+    abstract int countSelectedSiblings(long worldId, Long parentNodeId, long nodeId);
+
+    @Query("UPDATE nodes SET selectedAt = :selectedAt WHERE id = :nodeId")
+    abstract void setSelectedAt(long nodeId, long selectedAt);
+
+    @Transaction
+    public boolean selectNode(long nodeId, long selectedAt) {
+        NodeEntity node = getNode(nodeId);
+        if (node == null) return false;
+        if (node.selectedAt != null) return true;
+        if (countSelectedSiblings(node.worldId, node.parentNodeId, nodeId) > 0) return false;
+        setSelectedAt(nodeId, selectedAt);
+        return true;
+    }
+
     @Query("SELECT COUNT(*) FROM nodes WHERE worldId = :worldId")
     public abstract int countNodes(long worldId);
+
+    @Query("SELECT * FROM retrospects WHERE nodeId = :nodeId")
+    public abstract RetrospectEntity getRetrospect(long nodeId);
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract void upsertRetrospect(RetrospectEntity retrospect);
+
+    @Transaction
+    public void saveRetrospect(RetrospectEntity retrospect, long now) {
+        RetrospectEntity old = getRetrospect(retrospect.nodeId);
+        retrospect.createdAt = old != null ? old.createdAt : now;
+        retrospect.updatedAt = now;
+        upsertRetrospect(retrospect);
+    }
+
+    @Query("SELECT COUNT(*) FROM retrospects JOIN nodes ON nodes.id = retrospects.nodeId WHERE nodes.worldId = :worldId")
+    public abstract int countRetrospects(long worldId);
 }

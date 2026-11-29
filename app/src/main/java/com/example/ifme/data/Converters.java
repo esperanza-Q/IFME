@@ -8,7 +8,6 @@ import org.json.JSONException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** List<String> 를 DB 에 JSON 문자열로 저장하기 위한 변환기. */
 public class Converters {
 
     @TypeConverter
@@ -28,7 +27,6 @@ public class Converters {
             JSONArray array = new JSONArray(json);
             for (int i = 0; i < array.length(); i++) list.add(array.getString(i));
         } catch (JSONException ignored) {
-            // 잘못된 값이면 빈 목록으로 처리
         }
         return list;
     }

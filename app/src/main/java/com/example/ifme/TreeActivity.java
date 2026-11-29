@@ -53,10 +53,7 @@ public class TreeActivity extends AppCompatActivity {
             registerForActivityResult(
                     new ActivityResultContracts.StartActivityForResult(),
                     result -> {
-                        if (result.getResultCode() != RESULT_OK || result.getData() == null) return;
-                        long id = result.getData().getLongExtra(
-                                NodeSelectActivity.RESULT_SELECTED_NODE_ID, -1);
-                        if (id != -1) applySelection(id);
+                        if (worldId != -1) loadTreeFromDb(worldId, findViewById(R.id.tvWorldTitle));
                     });
 
     private ZoomableTreeLayout viewport;
@@ -185,6 +182,20 @@ public class TreeActivity extends AppCompatActivity {
             if (e.isLeft) parent.left = child;
             else parent.right = child;
         }
+
+        expandedPairs.clear();
+        selectedNode = null;
+        long latest = Long.MIN_VALUE;
+        for (NodeEntity e : entities) {
+            if (e.selectedAt == null) continue;
+            TreeLayoutManager.Node n = byId.get(e.id);
+            if (n == null || n.parent == null) continue; // 트리에 붙지 못한 노드는 무시
+            expandedPairs.add(n.parent);
+            if (e.selectedAt > latest) {
+                latest = e.selectedAt;
+                selectedNode = n;
+            }
+        }
         return root;
     }
 
@@ -247,32 +258,12 @@ public class TreeActivity extends AppCompatActivity {
         long[] nodeIds = new long[ids.size()];
         for (int i = 0; i < ids.size(); i++) nodeIds[i] = ids.get(i);
 
-        long selectedId = -1;
-        if (node.parent.left != null && isOnSelectedPath(node.parent.left)) {
-            selectedId = Long.parseLong(node.parent.left.id);
-        } else if (node.parent.right != null && isOnSelectedPath(node.parent.right)) {
-            selectedId = Long.parseLong(node.parent.right.id);
-        }
-
         Intent intent = new Intent(this, NodeSelectActivity.class);
         intent.putExtra(NodeSelectActivity.EXTRA_WORLD_TITLE, worldTitleText);
         intent.putExtra(NodeSelectActivity.EXTRA_NODE_IDS, nodeIds);
         intent.putExtra(NodeSelectActivity.EXTRA_START_NODE_ID, Long.parseLong(node.id));
-        intent.putExtra(NodeSelectActivity.EXTRA_SELECTED_NODE_ID, selectedId);
         intent.putExtra(NodeSelectActivity.EXTRA_BRANCH_NUMBER, depthOf(node));
         nodeSelectLauncher.launch(intent);
-    }
-    private void applySelection(long nodeId) {
-        List<TreeLayoutManager.Node> nodes = new ArrayList<>();
-        collectNodes(rootNode, nodes);
-        for (TreeLayoutManager.Node n : nodes) {
-            if (n != rootNode && n.id.equals(String.valueOf(nodeId))) {
-                selectedNode = n;
-                if (n.parent != null) expandedPairs.add(n.parent);
-                renderTree();
-                return;
-            }
-        }
     }
 
     private int depthOf(TreeLayoutManager.Node node) {
@@ -528,7 +519,6 @@ public class TreeActivity extends AppCompatActivity {
 
         GradientDrawable unique =
                 (GradientDrawable) state.newDrawable().mutate();
-
         unique.setStroke(
                 dp(2),
                 Color.parseColor(selected ? "#A77CFF" : "#7682B6")

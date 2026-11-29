@@ -109,7 +109,7 @@ public class MyWorldActivity extends AppCompatActivity {
                 monthsSince(w.createdAt), w.finished);
     }
 
-    private int monthsSince(long createdAt) {
+    static int monthsSince(long createdAt) {
         Calendar start = Calendar.getInstance();
         start.setTimeInMillis(createdAt);
         Calendar now = Calendar.getInstance();
