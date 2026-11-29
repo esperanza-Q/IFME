@@ -62,17 +62,35 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rv_world"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="8dp"
-        tools:itemCount="4"
-        tools:listitem="@layout/item_world_card"/>
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_world"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="8dp"
+            tools:itemCount="4"
+            tools:listitem="@layout/item_world_card"/>
+
+        <TextView
+            android:id="@+id/tv_empty"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:fontFamily="@font/suite_regular"
+            android:gravity="center"
+            android:lineSpacingExtra="4dp"
+            android:textColor="#9E9E9E"
+            android:textSize="14sp"
+            android:visibility="gone"
+            tools:text="아직 진행 중인 세계가 없어요." />
+    </FrameLayout>
 
     <include
         android:id="@+id/myworldFooter"

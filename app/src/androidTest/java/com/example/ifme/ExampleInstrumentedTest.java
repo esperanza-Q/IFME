@@ -21,6 +21,7 @@ public class ExampleInstrumentedTest {
     public void useAppContext() {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        assertEquals("com.example.ifme", appContext.getPackageName());
+        // 테스트는 실제 앱과 분리된 uiTest 빌드(com.example.ifme.uitest)에서 실행됨
+        assertEquals("com.example.ifme.uitest", appContext.getPackageName());
     }
 }
