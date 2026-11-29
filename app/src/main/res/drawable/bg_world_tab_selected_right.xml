@@ -5,5 +5,9 @@
         android:angle="0"
         android:endColor="@color/primary_lilac"
         android:startColor="@color/primary_blue" />
-    <corners android:radius="10dp" />
+    <corners
+        android:topLeftRadius="0dp"
+        android:bottomLeftRadius="0dp"
+        android:topRightRadius="11dp"
+        android:bottomRightRadius="11dp" />
 </shape>
