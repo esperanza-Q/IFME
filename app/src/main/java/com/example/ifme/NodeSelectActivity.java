@@ -14,9 +14,21 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.MarginPageTransformer;
 import androidx.viewpager2.widget.ViewPager2;
 
+import com.example.ifme.data.AppDatabase;
+import com.example.ifme.data.NodeEntity;
+import com.example.ifme.data.WorldDao;
+
 import java.util.ArrayList;
 
 public class NodeSelectActivity extends AppCompatActivity {
+
+    public static final String EXTRA_WORLD_TITLE = "worldTitle";
+    public static final String EXTRA_NODE_IDS = "nodeIds";               // long[]: 보여줄 노드들 (왼쪽, 오른쪽)
+    public static final String EXTRA_START_NODE_ID = "startNodeId";      // long: 처음 보여줄 노드 (누른 노드)
+    public static final String EXTRA_SELECTED_NODE_ID = "selectedNodeId"; // long: 이미 선택된 노드 (-1 = 없음)
+    public static final String EXTRA_BRANCH_NUMBER = "branchNumber";     // int: 제 N 분기점
+
+    public static final String RESULT_SELECTED_NODE_ID = "selectedNodeId"; // long: 선택한 노드
 
     static final int REQUEST_RETROSPECT = 1; // 회고 화면을 열 때 쓰는 요청 번호
 
@@ -47,26 +59,28 @@ public class NodeSelectActivity extends AppCompatActivity {
         btnPrimary = findViewById(R.id.btn_primary);
         btnCompare = findViewById(R.id.btn_compare);
 
-        tvWorldTitle.setText("(세계 제목)"); // TODO: 실제 세계 제목 연결
+        String worldTitle = getIntent().getStringExtra(EXTRA_WORLD_TITLE);
+        tvWorldTitle.setText(worldTitle == null ? "(세계 제목)" : worldTitle);
 
-        // 예시 카드 만들기 (TODO: 나중에 실제 데이터로 바꾸기)
-        cards = new ArrayList<NodeCard>();
-        cards.add(new NodeCard(1, "취업하기",
-                new String[] { "안정", "성장", "인정" },
-                "졸업 후 돈을 바로 벌 수 있다. 회사에서 실무 경험을 쌓으면서 커리어를 빨리 시작할 수 있을 것 같다.",
-                "원하는 직무가 아닐 수도 있다.",
-                "공부를 더 할 수 있는 시간",
-                7));
-        cards.add(new NodeCard(2, "대학원 진학하기",
-                new String[] { "성장", "전문성", "인정" },
-                "전문성을 쌓을 수 있다.",
-                "졸업이 늦어지고 그동안 수입이 없다.",
-                "바로 돈을 벌 수 있는 기회",
-                6));
-
-        setupViewPager();
-        setupIndicator();
-        updateButtons(0);
+        long[] nodeIds = getIntent().getLongArrayExtra(EXTRA_NODE_IDS);
+        if (nodeIds != null && nodeIds.length > 0) {
+            loadCardsFromDb(nodeIds);
+        } else {
+            cards = new ArrayList<NodeCard>();
+            cards.add(new NodeCard(1, "취업하기",
+                    new String[] { "안정", "성장", "인정" },
+                    "졸업 후 돈을 바로 벌 수 있다. 회사에서 실무 경험을 쌓으면서 커리어를 빨리 시작할 수 있을 것 같다.",
+                    "원하는 직무가 아닐 수도 있다.",
+                    "공부를 더 할 수 있는 시간",
+                    7));
+            cards.add(new NodeCard(2, "대학원 진학하기",
+                    new String[] { "성장", "전문성", "인정" },
+                    "전문성을 쌓을 수 있다.",
+                    "졸업이 늦어지고 그동안 수입이 없다.",
+                    "바로 돈을 벌 수 있는 기회",
+                    6));
+            showCards(0);
+        }
 
         // 뒤로 가기
         btnBack.setOnClickListener(new View.OnClickListener() {
@@ -80,6 +94,7 @@ public class NodeSelectActivity extends AppCompatActivity {
         btnPrimary.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (cards == null || cards.isEmpty()) return; // 아직 불러오는 중
                 int current = vpNodeCards.getCurrentItem();
 
                 if (selectedIndex == -1) {
@@ -87,6 +102,10 @@ public class NodeSelectActivity extends AppCompatActivity {
                     selectedIndex = current;
                     adapter.setSelectedIndex(current);
                     updateButtons(current);
+
+                    Intent result = new Intent();
+                    result.putExtra(RESULT_SELECTED_NODE_ID, cards.get(current).nodeId);
+                    setResult(RESULT_OK, result);
                 } else if (current == selectedIndex) {
                     // 선택한 카드 → 회고 작성(수정) 화면 열기
                     openRetrospect();
@@ -102,6 +121,51 @@ public class NodeSelectActivity extends AppCompatActivity {
                 Toast.makeText(getApplicationContext(), "비교 화면은 준비 중이에요", Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    void loadCardsFromDb(long[] nodeIds) {
+        long startNodeId = getIntent().getLongExtra(EXTRA_START_NODE_ID, -1);
+        long selectedNodeId = getIntent().getLongExtra(EXTRA_SELECTED_NODE_ID, -1);
+        int branchNumber = getIntent().getIntExtra(EXTRA_BRANCH_NUMBER, 1);
+
+        AppDatabase.IO.execute(() -> {
+            WorldDao dao = AppDatabase.get(getApplicationContext()).worldDao();
+            ArrayList<NodeCard> loaded = new ArrayList<>();
+            for (long id : nodeIds) {
+                NodeEntity e = dao.getNode(id);
+                if (e == null) continue;
+                NodeCard card = new NodeCard(branchNumber, e.title,
+                        e.values.toArray(new String[0]),
+                        e.expect, e.worry, e.giveUp, e.satisfaction);
+                card.nodeId = e.id;
+                loaded.add(card);
+            }
+
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (loaded.isEmpty()) {
+                    Toast.makeText(this, "노드를 찾을 수 없습니다.", Toast.LENGTH_SHORT).show();
+                    finish();
+                    return;
+                }
+                cards = loaded;
+                int start = 0;
+                for (int i = 0; i < cards.size(); i++) {
+                    if (cards.get(i).nodeId == startNodeId) start = i;
+                    if (cards.get(i).nodeId == selectedNodeId) selectedIndex = i;
+                }
+                showCards(start);
+            });
+        });
+    }
+
+    void showCards(int startPosition) {
+        setupViewPager();
+        setupIndicator();
+        if (selectedIndex != -1) adapter.setSelectedIndex(selectedIndex);
+        vpNodeCards.setCurrentItem(startPosition, false);
+        updateIndicator(startPosition);
+        updateButtons(startPosition);
     }
 
     // 카드를 옆으로 넘기는 화면 설정
@@ -132,7 +196,9 @@ public class NodeSelectActivity extends AppCompatActivity {
         NodeCard selected = cards.get(selectedIndex);
 
         Intent intent = new Intent(getApplicationContext(), RetrospectActivity.class);
-        intent.putExtra("vsTitle", cards.get(0).title + " VS " + cards.get(1).title);
+        intent.putExtra("vsTitle", cards.size() >= 2
+                ? cards.get(0).title + " VS " + cards.get(1).title
+                : selected.title);
         intent.putExtra("nodeTitle", selected.title);
         intent.putExtra("pastExpect", selected.expect);
         intent.putExtra("pastWorry", selected.worry);
