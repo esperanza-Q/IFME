@@ -37,6 +37,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import androidx.activity.EdgeToEdge;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import androidx.core.view.WindowCompat;
+
 /**
  * 트리 화면은 하나의 좌표계를 사용함.
  * 모든 노드 카드, '+' 버튼, 연결선은 확대 전의 treeContainer 안에 배치하고,
@@ -113,16 +120,43 @@ public class TreeActivity extends AppCompatActivity {
             );
 
 
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Edge-to-Edge 설정
+        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_tree);
+        WindowCompat.getInsetsController(
+                getWindow(),
+                getWindow().getDecorView()
+        ).setAppearanceLightStatusBars(false);
+
+        // 시스템 상태바와 하단 내비게이션 바 여백 적용
+        ViewCompat.setOnApplyWindowInsetsListener(
+                findViewById(R.id.treeRoot), (view, insets) -> {
+                    Insets bars = insets.getInsets(
+                            WindowInsetsCompat.Type.systemBars()
+                    );
+
+                    view.setPadding(
+                            bars.left,
+                            bars.top,
+                            bars.right,
+                            bars.bottom
+                    );
+
+                    return insets;
+                }
+        );
 
         viewport = findViewById(R.id.zoomableTree);
         treeContainer = findViewById(R.id.treeContainer);
         treeConnections = findViewById(R.id.treeConnections);
 
         findViewById(R.id.btnTreeBack).setOnClickListener(v -> finish());
+
         TextView worldTitle = findViewById(R.id.tvWorldTitle);
         worldTitle.setTypeface(
                 ResourcesCompat.getFont(this, R.font.pretendard_semibold)
@@ -137,10 +171,14 @@ public class TreeActivity extends AppCompatActivity {
         // worldId 없이 열린 경우(단독 테스트용): 기존처럼 Intent 값 또는 예시 데이터로 표시
         String suppliedWorldTitle = getIntent().getStringExtra("worldTitle");
         worldTitle.setText(suppliedWorldTitle == null ? "세계 제목" : suppliedWorldTitle);
+
+        // 임시 세계 데이터이며, 추후 다른 팀원이 구현한 화면의 데이터로 대체할 예정.
         String first = getIntent().getStringExtra("choice1");
         String second = getIntent().getStringExtra("choice2");
+
         if (first == null) first = "취업하기";
         if (second == null) second = "대학원 진학하기";
+
         rootNode = new TreeLayoutManager.Node("root", "me");
         addChild(rootNode, true, first);
         addChild(rootNode, false, second);
@@ -221,6 +259,7 @@ public class TreeActivity extends AppCompatActivity {
     private static String nonNull(String s) {
         return s == null ? "" : s;
     }
+
 
     private TreeLayoutManager.Node addChild(
             TreeLayoutManager.Node parent, boolean isLeft, String title) {
