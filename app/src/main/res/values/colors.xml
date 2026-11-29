@@ -2,6 +2,8 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="purple1">#4460D1</color>
+    <color name="footer_gray">#C5C8CE</color>
     <color name="primary_blue">#FF4361DE</color>
     <color name="primary_lilac">#FFB9A9D9</color>
     <color name="border_light">#FFE6E6EE</color>
