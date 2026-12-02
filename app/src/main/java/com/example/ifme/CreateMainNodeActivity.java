@@ -45,7 +45,6 @@ public class CreateMainNodeActivity extends AppCompatActivity {
     private EditText etCustomValue;
     private EditText etExpect;
     private EditText etWorry;
-    private EditText etGiveUp;
     private SeekBar seekBarSatisfaction;
     private TextView tvSatisfactionLevel;
     private Button btnMainNodeNext;
@@ -59,14 +58,12 @@ public class CreateMainNodeActivity extends AppCompatActivity {
     private final List<String> savedCustom1 = new ArrayList<>();
     private String savedExpect1 = "";
     private String savedWorry1 = "";
-    private String savedGiveUp1 = "";
     private int savedSatisfaction1 = 7;
 
     private final List<String> savedValues2 = new ArrayList<>();
     private final List<String> savedCustom2 = new ArrayList<>();
     private String savedExpect2 = "";
     private String savedWorry2 = "";
-    private String savedGiveUp2 = "";
     private int savedSatisfaction2 = 7;
 
     @Override
@@ -116,7 +113,6 @@ public class CreateMainNodeActivity extends AppCompatActivity {
         etCustomValue = findViewById(R.id.et_custom_value);
         etExpect = findViewById(R.id.et_expect);
         etWorry = findViewById(R.id.et_worry);
-        etGiveUp = findViewById(R.id.et_give_up);
         seekBarSatisfaction = findViewById(R.id.seekbar_satisfaction);
         tvSatisfactionLevel = findViewById(R.id.tv_satisfaction_level);
         btnMainNodeNext = findViewById(R.id.btn_main_node_next);
@@ -235,7 +231,7 @@ public class CreateMainNodeActivity extends AppCompatActivity {
             chip.setPadding(padHorizontalPx, 0, padHorizontalPx, 0);
             chip.setGravity(Gravity.CENTER);
             chip.setText(val);
-            chip.setTextSize(14f);
+            chip.setTextSize(13f);
             chip.setTextColor(Color.BLACK);
             chip.setTypeface(suiteRegular, Typeface.BOLD);
             chip.setBackground(ContextCompat.getDrawable(this, R.drawable.selector_value_chip));
@@ -358,12 +354,6 @@ public class CreateMainNodeActivity extends AppCompatActivity {
             return false;
         }
 
-        if (etGiveUp.getText().toString().trim().isEmpty()) {
-            Toast.makeText(this, "포기해야 할 것을 입력해주세요.", Toast.LENGTH_SHORT).show();
-            etGiveUp.requestFocus();
-            return false;
-        }
-
         return true;
     }
 
@@ -375,7 +365,6 @@ public class CreateMainNodeActivity extends AppCompatActivity {
             savedCustom1.addAll(customValuesList);
             savedExpect1 = etExpect.getText().toString().trim();
             savedWorry1 = etWorry.getText().toString().trim();
-            savedGiveUp1 = etGiveUp.getText().toString().trim();
             savedSatisfaction1 = seekBarSatisfaction.getProgress() + 1;
         } else {
             savedValues2.clear();
@@ -384,7 +373,6 @@ public class CreateMainNodeActivity extends AppCompatActivity {
             savedCustom2.addAll(customValuesList);
             savedExpect2 = etExpect.getText().toString().trim();
             savedWorry2 = etWorry.getText().toString().trim();
-            savedGiveUp2 = etGiveUp.getText().toString().trim();
             savedSatisfaction2 = seekBarSatisfaction.getProgress() + 1;
         }
     }
@@ -399,7 +387,6 @@ public class CreateMainNodeActivity extends AppCompatActivity {
 
             etExpect.setHint("ex) 실무 경험과 포트폴리오를 쌓고, 첫 월급으로 경제적으로 독립하고 싶어요.\n같이 일하는 선배들에게 배우면서 개발자로서 빠르게 성장할 수 있을 것 같아요.");
             etWorry.setHint("ex) 첫 직장이 나랑 안 맞으면 어쩌나 걱정돼요. 업무량이 많아서 야근이 잦아지거나, 신입이라 적응하는 동안 스트레스를 많이 받을 것 같아요.");
-            etGiveUp.setHint("ex) 대학원 진학이나 더 깊이 공부할 시간을 포기해야 해요. 방학, 여행, 자유로운 시간처럼 학생일 때만 누릴 수 있는 여유도 줄어들 것 같아요.");
 
             selectedValues.clear();
             selectedValues.addAll(savedValues1);
@@ -408,7 +395,6 @@ public class CreateMainNodeActivity extends AppCompatActivity {
 
             etExpect.setText(savedExpect1);
             etWorry.setText(savedWorry1);
-            etGiveUp.setText(savedGiveUp1);
             seekBarSatisfaction.setProgress(savedSatisfaction1 - 1);
             updateSatisfactionLabel(savedSatisfaction1);
 
@@ -419,7 +405,6 @@ public class CreateMainNodeActivity extends AppCompatActivity {
 
             etExpect.setHint("ex) 교수님과 연구실 동료들에게 배우면서 전문성을 쌓고, 논문을 한편이라도 완성해 보고 싶어요. 졸업할 때는 한 분야에서 \"이건 내가 잘 안다\"고 말할 수 있게 되길 기대해요.");
             etWorry.setHint("ex) 연구가 생각만큼 잘 안 풀리거나 교수님과 맞지 않으면 어떡하나 걱정돼요. 졸업이 늦어질 수도 있고, 등록금과 생활비 부담도 신경 쓰여요.");
-            etGiveUp.setHint("ex) 2-3년 동안 빨리 취업해서 쌓을 수 있는 사회 경력과 안정적인 수입을 포기해야 해요. 친구들이 먼저 자리 잡는 모습을 보면서 불안해질 수도 있어요.");
 
             selectedValues.clear();
             selectedValues.addAll(savedValues2);
@@ -428,7 +413,6 @@ public class CreateMainNodeActivity extends AppCompatActivity {
 
             etExpect.setText(savedExpect2);
             etWorry.setText(savedWorry2);
-            etGiveUp.setText(savedGiveUp2);
             seekBarSatisfaction.setProgress(savedSatisfaction2 - 1);
             updateSatisfactionLabel(savedSatisfaction2);
 

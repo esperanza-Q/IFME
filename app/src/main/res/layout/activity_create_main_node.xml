@@ -118,7 +118,7 @@
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <!-- 1~5번 본문 컨테이너 (추가 좌우 12dp 여백 -> 화면 끝 기준 38dp 여백) -->
+            <!-- 1~4번 본문 컨테이너 (추가 좌우 12dp 여백 -> 화면 끝 기준 38dp 여백) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -425,50 +425,13 @@
                     android:textColorHint="#808080"
                     android:textSize="13sp" />
 
-                <!-- 4. 포기해야 할 것 -->
+                <!-- 4. 예상 만족도 -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="28dp"
                     android:fontFamily="@font/wavve_pado"
-                    android:text="4. 포기해야 할 것"
-                    android:textColor="#151E43"
-                    android:textSize="18sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:fontFamily="@font/suite_regular"
-                    android:text="이 선택을 하면 놓치거나 감수해야 하는 부분을 적어주세요."
-                    android:textColor="#1A1A1A"
-                    android:textSize="12sp" />
-
-                <EditText
-                    android:id="@+id/et_give_up"
-                    android:layout_width="match_parent"
-                    android:layout_height="102dp"
-                    android:layout_marginTop="10dp"
-                    android:layout_marginBottom="25dp"
-                    android:background="@drawable/bg_memo_input_box"
-                    android:fontFamily="@font/suite_regular"
-                    android:gravity="top|start"
-                    android:hint="ex) 대학원 진학이나 더 깊이 공부할 시간을 포기해야 해요. 방학, 여행, 자유로운 시간처럼 학생일 때만 누릴 수 있는 여유도 줄어들 것 같아요."
-                    android:inputType="textMultiLine"
-                    android:lineSpacingExtra="3dp"
-                    android:paddingHorizontal="14dp"
-                    android:paddingVertical="12dp"
-                    android:textColor="#222222"
-                    android:textColorHint="#808080"
-                    android:textSize="13sp" />
-
-                <!-- 5. 예상 만족도 -->
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="28dp"
-                    android:fontFamily="@font/wavve_pado"
-                    android:text="5. 예상 만족도"
+                    android:text="4. 예상 만족도"
                     android:textColor="#151E43"
                     android:textSize="18sp" />
 
