@@ -7,6 +7,7 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.view.View;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -24,7 +25,11 @@ import com.example.ifme.data.NodeEntity;
 import com.example.ifme.data.WorldDao;
 import com.example.ifme.data.WorldEntity;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class WorldResultActivity extends AppCompatActivity {
 
@@ -37,7 +42,7 @@ public class WorldResultActivity extends AppCompatActivity {
     private View tabParallel;
 
     // 임시 더미 데이터 (나중에 Intent로 받은 실제 데이터로 교체)
-    // [탭][0: 왼쪽, 1: 오른쪽]
+    // [탭] 0: 왼쪽, 1: 오른쪽
     private final String[][] labels = {
             {"예상", "현실"},
             {"현실", "평행세계"}
@@ -68,7 +73,7 @@ public class WorldResultActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             getWindow().setNavigationBarContrastEnforced(false);
         }
-        // 어두운 배경이라 상태바, 내비게이션 바 아이콘은 흰색
+
         WindowInsetsControllerCompat controller =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         controller.setAppearanceLightStatusBars(false);
@@ -129,6 +134,9 @@ public class WorldResultActivity extends AppCompatActivity {
                         .setText(numberWithUnit(MyWorldActivity.monthsSince(world.createdAt), "개월"));
                 ((TextView) findViewById(R.id.tv_node_count)).setText(numberWithUnit(nodes.size(), "개"));
                 ((TextView) findViewById(R.id.tv_retro_count)).setText(numberWithUnit(retroCount, "개"));
+
+                bindPath(buildPath(nodes));
+                bindTopValues(buildTopValues(nodes));
             });
         });
     }
@@ -139,6 +147,133 @@ public class WorldResultActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.tv_months)).setText(numberWithUnit(9, "개월"));
         ((TextView) findViewById(R.id.tv_node_count)).setText(numberWithUnit(62, "개"));
         ((TextView) findViewById(R.id.tv_retro_count)).setText(numberWithUnit(16, "개"));
+
+        // 임시 더미 데이터
+        List<String> path = new ArrayList<>();
+        path.add("대학원 진학");
+        path.add("연구 집중");
+        path.add("논문 작성");
+        path.add("박사 진학");
+        path.add("국내 박사");
+        bindPath(path);
+
+        List<String> values = new ArrayList<>();
+        values.add("성장 가능성");
+        values.add("안정성");
+        values.add("자율성");
+        bindTopValues(values);
+    }
+
+    // 선택한 노드를 선택한 순서대로 모은 경로 (제목만)
+    private List<String> buildPath(List<NodeEntity> nodes) {
+        List<NodeEntity> selected = new ArrayList<>();
+        for (NodeEntity n : nodes) {
+            if (n.selectedAt != null) selected.add(n);
+        }
+        Collections.sort(selected, (a, b) -> Long.compare(a.selectedAt, b.selectedAt));
+
+        List<String> path = new ArrayList<>();
+        for (NodeEntity n : selected) path.add(n.title);
+        return path;
+    }
+
+    // 선택한 노드들의 가치 중 많이 나온 순서대로 최대 3개 (선택한 노드가 없으면 전체 노드 기준)
+    private List<String> buildTopValues(List<NodeEntity> nodes) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        boolean anySelected = false;
+        for (NodeEntity n : nodes) {
+            if (n.selectedAt != null) { anySelected = true; break; }
+        }
+        for (NodeEntity n : nodes) {
+            if (anySelected && n.selectedAt == null) continue;
+            if (n.values == null) continue;
+            for (String v : n.values) {
+                if (v == null || v.trim().isEmpty()) continue;
+                String key = v.trim();
+                Integer old = counts.get(key);
+                counts.put(key, old == null ? 1 : old + 1);
+            }
+        }
+        List<Map.Entry<String, Integer>> entries = new ArrayList<>(counts.entrySet());
+        // 같은 횟수면 먼저 나온 순서 유지 (Collections.sort는 안정 정렬)
+        Collections.sort(entries, (a, b) -> Integer.compare(b.getValue(), a.getValue()));
+
+        List<String> top = new ArrayList<>();
+        for (int i = 0; i < entries.size() && i < 3; i++) top.add(entries.get(i).getKey());
+        return top;
+    }
+
+    // 선택 경로 섹션, 5개 이상이면 앞 3개 + "..." + 마지막 선택지, 4개 이하면 전부 표시
+    private void bindPath(List<String> path) {
+        LinearLayout container = findViewById(R.id.layout_path_chips);
+        container.removeAllViews();
+
+        if (path.isEmpty()) {
+            container.addView(emptyText("아직 선택한 길이 없어요"));
+            return;
+        }
+
+        List<String> shown = new ArrayList<>();
+        if (path.size() > 4) {
+            shown.addAll(path.subList(0, 3));
+            shown.add("...");
+            shown.add(path.get(path.size() - 1));
+        } else {
+            shown.addAll(path);
+        }
+
+        for (int i = 0; i < shown.size(); i++) {
+            if (i > 0) {
+                TextView arrow = new TextView(this);
+                arrow.setText(">");
+                arrow.setTextSize(14);
+                arrow.setTextColor(ContextCompat.getColor(this, R.color.result_chip_text));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                lp.setMarginStart(dp(8));
+                lp.setMarginEnd(dp(8));
+                container.addView(arrow, lp);
+            }
+            TextView chip = new TextView(this, null, 0, R.style.ResultPathChip);
+            chip.setText(shown.get(i));
+            container.addView(chip);
+        }
+    }
+
+    // 핵심 가치 섹션, 1위만 파란 강조
+    private void bindTopValues(List<String> values) {
+        LinearLayout container = findViewById(R.id.layout_value_chips);
+        container.removeAllViews();
+
+        if (values.isEmpty()) {
+            container.addView(emptyText("아직 정해진 가치가 없어요"));
+            return;
+        }
+
+        for (int i = 0; i < values.size() && i < 3; i++) {
+            TextView chip = new TextView(this, null, 0, R.style.ResultValueChip);
+            chip.setText((i + 1) + " " + values.get(i));
+            if (i == 0) {
+                chip.setBackgroundResource(R.drawable.bg_result_value_chip_top);
+                chip.setTextColor(ContextCompat.getColor(this, R.color.result_value_top_text));
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (i > 0) lp.setMarginStart(dp(8));
+            container.addView(chip, lp);
+        }
+    }
+
+    private TextView emptyText(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(13);
+        tv.setTextColor(ContextCompat.getColor(this, R.color.result_gray));
+        return tv;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     // 탭을 바꾸면 밑줄과 아래 내용이 같이 바뀜
@@ -162,7 +297,7 @@ public class WorldResultActivity extends AppCompatActivity {
         ((TextView) row.findViewById(R.id.tv_text)).setText(text);
     }
 
-    // "예상 6   현실 8" 한 줄
+    // 예상, 현실
     private void bindScore(int rowId, String label1, int value1, String label2, int value2) {
         View row = findViewById(rowId);
         ((TextView) row.findViewById(R.id.tv_label_1)).setText(label1);
@@ -171,7 +306,7 @@ public class WorldResultActivity extends AppCompatActivity {
         ((TextView) row.findViewById(R.id.tv_value_2)).setText(String.valueOf(value2));
     }
 
-    // "취업하기 vs 대학원 진학": 앞의 선택지만 파란색
+    // "선택지 1 vs 선택지 2": 앞의 선택지만 파란색
     private CharSequence mainNodeText(String chosen, String other) {
         SpannableStringBuilder sb = new SpannableStringBuilder(chosen);
         sb.setSpan(new ForegroundColorSpan(ContextCompat.getColor(this, R.color.primary_blue)),
@@ -180,7 +315,7 @@ public class WorldResultActivity extends AppCompatActivity {
         return sb;
     }
 
-    // "9 개월": 숫자만 파란색
+    // 숫자만 파란색
     private CharSequence numberWithUnit(int number, String unit) {
         String num = String.valueOf(number);
         SpannableStringBuilder sb = new SpannableStringBuilder(num);

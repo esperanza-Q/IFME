@@ -66,4 +66,43 @@
         <item name="android:fontFamily">@font/pretendard_bold</item>
     </style>
 
+    <!-- "나의 선택 경로", "나의 핵심 가치 TOP 3" 제목 (흰색) -->
+    <style name="ResultPlainTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">@font/pretendard_bold</item>
+    </style>
+
+    <!-- 선택 경로 칩 -->
+    <style name="ResultPathChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_result_path_chip</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">7dp</item>
+        <item name="android:paddingBottom">7dp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">@font/pretendard_medium</item>
+    </style>
+
+    <!-- 핵심 가치 칩 (배경과 글자색은 순위에 따라 코드에서 지정) -->
+    <style name="ResultValueChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_result_value_chip</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">7dp</item>
+        <item name="android:paddingBottom">7dp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">@color/result_value_text</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">@font/pretendard_medium</item>
+    </style>
+
 </resources>
