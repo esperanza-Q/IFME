@@ -23,6 +23,10 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.ifme.data.AppDatabase;
+import com.example.ifme.data.NodeEntity;
+import com.example.ifme.data.WorldEntity;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -32,8 +36,15 @@ public class CreateMainNodeActivity extends AppCompatActivity {
 
     private static final int MAX_VALUE_SELECTION = 3;
 
+    // 이전 화면(CreateWorldActivity)에서 넘겨받은 세계 정보
+    private String worldTitle;
+    private int periodValue;
+    private String periodUnit;
+
     private String choice1;
     private String choice2;
+
+    private boolean saving = false; // 저장 중 버튼 중복 클릭 방지
 
     private int currentStep = 1;
 
@@ -85,6 +96,12 @@ public class CreateMainNodeActivity extends AppCompatActivity {
 
     private void readIntentData() {
         Intent intent = getIntent();
+        worldTitle = intent.getStringExtra("worldTitle");
+        periodValue = intent.getIntExtra("periodValue", 0);
+        periodUnit = intent.getStringExtra("periodUnit");
+        if (worldTitle == null) worldTitle = "";
+        if (periodUnit == null) periodUnit = "";
+
         choice1 = intent.getStringExtra("choice1");
         choice2 = intent.getStringExtra("choice2");
 
@@ -428,14 +445,63 @@ public class CreateMainNodeActivity extends AppCompatActivity {
     }
 
     private void completeWorldCreation() {
-        Toast.makeText(this, "새로운 세계가 생성되었습니다!", Toast.LENGTH_SHORT).show();
-        moveToHome();
+        if (saving) return;
+        saving = true;
+        btnMainNodeNext.setEnabled(false);
+
+        WorldEntity world = new WorldEntity();
+        world.title = worldTitle;
+        world.choice1 = choice1;
+        world.choice2 = choice2;
+        world.periodValue = periodValue;
+        world.periodUnit = periodUnit;
+        world.createdAt = System.currentTimeMillis();
+        world.finished = false;
+
+        NodeEntity node1 = buildMainNode(choice1, savedValues1,
+                savedExpect1, savedWorry1, savedSatisfaction1);
+        NodeEntity node2 = buildMainNode(choice2, savedValues2,
+                savedExpect2, savedWorry2, savedSatisfaction2);
+
+        AppDatabase.IO.execute(() -> {
+            try {
+                long worldId = AppDatabase.get(getApplicationContext())
+                        .worldDao()
+                        .insertWorldWithMainNodes(world, node1, node2);
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "새로운 세계가 생성되었습니다!", Toast.LENGTH_SHORT).show();
+                    moveToTree(worldId);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    saving = false;
+                    btnMainNodeNext.setEnabled(true);
+                    Toast.makeText(this, "세계 저장에 실패했습니다. 다시 시도해주세요.", Toast.LENGTH_SHORT).show();
+                });
+            }
+        });
     }
 
-    private void moveToHome() {
-        Intent intent = new Intent(CreateMainNodeActivity.this, MainActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        startActivity(intent);
+    private NodeEntity buildMainNode(String title, List<String> values,
+                                     String expect, String worry, int satisfaction) {
+        NodeEntity node = new NodeEntity();
+        node.title = title;
+        node.values = new ArrayList<>(values);
+        node.expect = expect;
+        node.worry = worry;
+        node.giveUp = "";
+        node.satisfaction = satisfaction;
+        return node;
+    }
+
+    private void moveToTree(long worldId) {
+        Intent home = new Intent(CreateMainNodeActivity.this, MainActivity.class);
+        home.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+
+        Intent tree = new Intent(CreateMainNodeActivity.this, TreeActivity.class);
+        tree.putExtra(TreeActivity.EXTRA_WORLD_ID, worldId);
+
+        startActivities(new Intent[]{home, tree});
         finish();
     }
 

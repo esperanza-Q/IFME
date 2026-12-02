@@ -15,12 +15,70 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import android.view.LayoutInflater;
+
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.ifme.data.AppDatabase;
+import com.example.ifme.data.WorldEntity;
+import com.example.ifme.data.WorldWithNodeCount;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
 public class MainActivity extends AppCompatActivity {
+
+    private static final int RECENT_WORLD_COUNT = 3;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        loadRecentWorlds();
+    }
+
+    private void loadRecentWorlds() {
+        AppDatabase.IO.execute(() -> {
+            List<WorldWithNodeCount> rows = AppDatabase.get(getApplicationContext())
+                    .worldDao()
+                    .getRecentWorldsWithNodeCount(RECENT_WORLD_COUNT);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                showRecentWorlds(rows);
+            });
+        });
+    }
+
+    private void showRecentWorlds(List<WorldWithNodeCount> rows) {
+        LinearLayout container = findViewById(R.id.layout_recent_worlds);
+        container.removeAllViews();
+        findViewById(R.id.tv_recent_empty).setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
+
+        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy.MM.dd", Locale.KOREA);
+        LayoutInflater inflater = LayoutInflater.from(this);
+        for (WorldWithNodeCount row : rows) {
+            WorldEntity world = row.world;
+            View card = inflater.inflate(R.layout.item_home_world_card, container, false);
+            ((TextView) card.findViewById(R.id.tv_home_world_title)).setText(world.title);
+            ((TextView) card.findViewById(R.id.tv_home_world_date))
+                    .setText(dateFormat.format(new Date(world.createdAt)));
+            ((TextView) card.findViewById(R.id.tv_home_world_subtitle))
+                    .setText(world.choice1 + " vs " + world.choice2);
+            ((TextView) card.findViewById(R.id.tv_home_world_node_count))
+                    .setText(row.nodeCount + "개");
+
+            card.setOnClickListener(v -> {
+                Intent intent = new Intent(MainActivity.this, TreeActivity.class);
+                intent.putExtra(TreeActivity.EXTRA_WORLD_ID, world.id);
+                startActivity(intent);
+            });
+            container.addView(card);
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

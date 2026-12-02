@@ -1,10 +1,12 @@
 package com.example.ifme;
 
+import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -12,6 +14,11 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+
+import com.example.ifme.data.AppDatabase;
+import com.example.ifme.data.NodeEntity;
+import com.example.ifme.data.RetrospectEntity;
+import com.example.ifme.data.WorldDao;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,9 +29,18 @@ import java.util.List;
  * 탭 0: 예상 vs 현실 (내가 고른 노드의 예상 / 그 노드의 회고)
  * 탭 1: 현실 vs 평행세계 (내가 고른 노드의 회고 / 고르지 않은 노드의 예상)
  * 화면은 하나이고, 탭을 누르면 같은 카드와 벤다이어그램에 들어가는 데이터만 바뀐다.
- * 지금은 가짜 데이터. Room 연결 후 loadDummyData() 부분만 실제 조회로 바꾸면 된다.
+ * 노드 선택 화면에서 선택한 노드 id(+ 형제 노드 id)를 받아 DB에서 불러온다.
+ * id 없이 열면 예시(가짜) 데이터를 보여준다.
  */
 public class CompareActivity extends AppCompatActivity {
+
+    public static final String EXTRA_CHOSEN_NODE_ID = "chosenNodeId"; // long: 내가 선택한 노드
+    public static final String EXTRA_OTHER_NODE_ID = "otherNodeId";   // long: 고르지 않은 형제 노드 (없으면 -1)
+
+    /** '트리로 돌아가기'를 눌렀을 때 돌려주는 결과 코드. 노드 선택 화면도 같이 닫고 트리로 돌아감. */
+    public static final int RESULT_BACK_TO_TREE = RESULT_FIRST_USER + 1;
+
+    private int currentTab = TAB_EXPECT;
 
     private static final int TAB_EXPECT = 0;
     private static final int TAB_PARALLEL = 1;
@@ -34,7 +50,7 @@ public class CompareActivity extends AppCompatActivity {
     private TextView vennTitle, vennLeftOnly, vennBoth, vennRightOnly;
     private TextView legendLeft, legendRight;
 
-    // ===== 가짜 데이터 (Room 연결 전까지 사용) =====
+    // ===== 화면에 보여줄 데이터 =====
     private String chosenNodeName, otherNodeName;
     private List<String> expectGood, expectBad, expectValues;     // 선택 노드의 예상
     private int expectSatisfaction;
@@ -77,19 +93,83 @@ public class CompareActivity extends AppCompatActivity {
         legendRight = findViewById(R.id.compareLegendRight);
 
         findViewById(R.id.compareBtnBack).setOnClickListener(v -> finish());
-        findViewById(R.id.compareBtnBackToTree).setOnClickListener(v -> finish());
+        findViewById(R.id.compareBtnBackToTree).setOnClickListener(v -> {
+            setResult(RESULT_BACK_TO_TREE);
+            finish();
+        });
 
         tabExpect.setOnClickListener(v -> showTab(TAB_EXPECT));
         tabParallel.setOnClickListener(v -> showTab(TAB_PARALLEL));
 
-        loadDummyData();
-        showTab(TAB_EXPECT);
+        long chosenId = getIntent().getLongExtra(EXTRA_CHOSEN_NODE_ID, -1);
+        if (chosenId == -1) {
+            loadDummyData();
+            showTab(TAB_EXPECT);
+        } else {
+            loadFromDb(chosenId, getIntent().getLongExtra(EXTRA_OTHER_NODE_ID, -1));
+        }
     }
+    private void loadFromDb(long chosenId, long otherId) {
+        AppDatabase.IO.execute(() -> {
+            WorldDao dao = AppDatabase.get(getApplicationContext()).worldDao();
+            NodeEntity chosen = dao.getNode(chosenId);
+            RetrospectEntity retro = dao.getRetrospect(chosenId);
+            NodeEntity other = otherId == -1 ? null : dao.getNode(otherId);
+
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (chosen == null || retro == null) {
+                    Toast.makeText(this, "비교할 회고를 찾을 수 없어요.", Toast.LENGTH_SHORT).show();
+                    finish();
+                    return;
+                }
+                chosenNodeName = chosen.title;
+                expectGood = lines(chosen.expect);
+                expectBad = lines(chosen.worry);
+                expectValues = new ArrayList<>(chosen.values);
+                expectSatisfaction = chosen.satisfaction;
+
+                realGood = lines(retro.gain);
+                realBad = lines(retro.hardship);
+                realValues = new ArrayList<>(retro.values);
+                realSatisfaction = retro.satisfaction;
+
+                if (other != null) {
+                    otherNodeName = other.title;
+                    parallelGood = lines(other.expect);
+                    parallelBad = lines(other.worry);
+                    parallelValues = new ArrayList<>(other.values);
+                    parallelSatisfaction = other.satisfaction;
+                } else {
+                    otherNodeName = "";
+                    parallelGood = new ArrayList<>();
+                    parallelBad = new ArrayList<>();
+                    parallelValues = new ArrayList<>();
+                    parallelSatisfaction = 0;
+                    tabParallel.setEnabled(false);
+                    tabParallel.setAlpha(0.4f);
+                }
+                showTab(currentTab);
+            });
+        });
+    }
+    static List<String> lines(String text) {
+        List<String> result = new ArrayList<>();
+        if (text == null) return result;
+        for (String line : text.split("\\r?\\n")) {
+            String t = line.trim();
+            if (t.length() > 0) result.add(t);
+        }
+        return result;
+    }
+
     private void showTab(int tab) {
+        if (expectGood == null) return;
+        currentTab = tab;
         boolean isExpect = (tab == TAB_EXPECT);
 
-        tabExpect.setBackgroundResource(isExpect ? R.drawable.bg_compare_tab_selected : 0);
-        tabParallel.setBackgroundResource(isExpect ? 0 : R.drawable.bg_compare_tab_selected);
+        tabExpect.setBackgroundResource(isExpect ? R.drawable.bg_compare_tab_selected_left : 0);
+        tabParallel.setBackgroundResource(isExpect ? 0 : R.drawable.bg_compare_tab_selected_right);
         tabExpect.setTextColor(isExpect ? 0xFFFFFFFF : 0xFF8F96F2);
         tabParallel.setTextColor(isExpect ? 0xFF8F96F2 : 0xFFFFFFFF);
 

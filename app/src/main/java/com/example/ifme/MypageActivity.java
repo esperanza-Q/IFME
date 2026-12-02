@@ -21,6 +21,9 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.ifme.data.AppDatabase;
+import com.example.ifme.data.WorldDao;
+
 public class MypageActivity extends AppCompatActivity  {
 
     private ProfileStorage profileStorage;
@@ -76,6 +79,20 @@ public class MypageActivity extends AppCompatActivity  {
     protected void onResume() {
         super.onResume();
         loadProfile();
+        loadWorldCounts();
+    }
+
+    private void loadWorldCounts() {
+        AppDatabase.IO.execute(() -> {
+            WorldDao dao = AppDatabase.get(getApplicationContext()).worldDao();
+            int ongoing = dao.countWorlds(false);
+            int finished = dao.countWorlds(true);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                ((TextView) findViewById(R.id.mypageIngressCount)).setText(String.valueOf(ongoing));
+                ((TextView) findViewById(R.id.mypageEndCount)).setText(String.valueOf(finished));
+            });
+        });
     }
 
     private void loadProfile() {

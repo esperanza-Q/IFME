@@ -1,7 +1,9 @@
 package com.example.ifme;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -12,15 +14,39 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.MarginPageTransformer;
 import androidx.viewpager2.widget.ViewPager2;
 
+import com.example.ifme.data.AppDatabase;
+import com.example.ifme.data.NodeEntity;
+import com.example.ifme.data.RetrospectEntity;
+import com.example.ifme.data.WorldDao;
+
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 
 public class NodeSelectActivity extends AppCompatActivity {
 
-    private ViewPager2 vpNodeCards;
-    private LinearLayout layoutIndicator;
-    private List<NodeCard> cards;
+    public static final String EXTRA_WORLD_TITLE = "worldTitle";
+    public static final String EXTRA_NODE_IDS = "nodeIds";               // long[]: 보여줄 노드들 (왼쪽, 오른쪽)
+    public static final String EXTRA_START_NODE_ID = "startNodeId";      // long: 처음 보여줄 노드 (누른 노드)
+    public static final String EXTRA_BRANCH_NUMBER = "branchNumber";     // int: 제 N 분기점
+
+    public static final String RESULT_SELECTED_NODE_ID = "selectedNodeId"; // long: 선택한 노드
+
+    static final int REQUEST_RETROSPECT = 1;
+    static final int REQUEST_COMPARE = 2;
+
+    ViewPager2 vpNodeCards;
+    LinearLayout layoutIndicator;
+    Button btnPrimary, btnCompare;
+
+    ArrayList<NodeCard> cards;
+    NodeCardAdapter adapter;
+
+    int selectedIndex = -1;         // 선택한 카드 번호 (-1 = 아직 선택 안 함)
+    boolean reviewWritten = false;  // 회고를 썼는지
+
+    // 작성한 회고 내용 (회고 수정하기 때 다시 보여주려고 저장)
+    boolean[] savedChips;
+    String savedCustom, savedGain, savedHardship, savedLoss;
+    int savedSatisfaction = 7;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,51 +57,287 @@ public class NodeSelectActivity extends AppCompatActivity {
         TextView tvWorldTitle = findViewById(R.id.tv_world_title);
         vpNodeCards = findViewById(R.id.vp_node_cards);
         layoutIndicator = findViewById(R.id.layout_indicator);
-        View btnSelect = findViewById(R.id.btn_select);
-        View btnCompare = findViewById(R.id.btn_compare);
+        btnPrimary = findViewById(R.id.btn_primary);
+        btnCompare = findViewById(R.id.btn_compare);
 
-        btnBack.setOnClickListener(v -> finish());
-        tvWorldTitle.setText("(세계 제목)"); // TODO: 실제 세계 제목 연결
+        String worldTitle = getIntent().getStringExtra(EXTRA_WORLD_TITLE);
+        tvWorldTitle.setText(worldTitle == null ? "(세계 제목)" : worldTitle);
 
-        cards = createSampleCards();
-        setupViewPager();
-        setupIndicator();
+        long[] nodeIds = getIntent().getLongArrayExtra(EXTRA_NODE_IDS);
+        if (nodeIds != null && nodeIds.length > 0) {
+            loadCardsFromDb(nodeIds);
+        } else {
+            cards = new ArrayList<NodeCard>();
+            cards.add(new NodeCard(1, "취업하기",
+                    new String[] { "안정", "성장", "인정" },
+                    "졸업 후 돈을 바로 벌 수 있다. 회사에서 실무 경험을 쌓으면서 커리어를 빨리 시작할 수 있을 것 같다.",
+                    "원하는 직무가 아닐 수도 있다.",
+                    "공부를 더 할 수 있는 시간",
+                    7));
+            cards.add(new NodeCard(2, "대학원 진학하기",
+                    new String[] { "성장", "전문성", "인정" },
+                    "전문성을 쌓을 수 있다.",
+                    "졸업이 늦어지고 그동안 수입이 없다.",
+                    "바로 돈을 벌 수 있는 기회",
+                    6));
+            showCards(0);
+        }
 
-        btnSelect.setOnClickListener(v -> {
-            NodeCard current = cards.get(vpNodeCards.getCurrentItem());
-            Toast.makeText(this, current.title + " 선택", Toast.LENGTH_SHORT).show();
-            // TODO: 선택 후 동작은 팀에서 정해서 연결
+        // 뒤로 가기
+        btnBack.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                finish();
+            }
         });
 
-        btnCompare.setOnClickListener(v ->
-                Toast.makeText(this, "비교하기는 준비 중이에요", Toast.LENGTH_SHORT).show());
+        // 왼쪽 버튼: 선택 / 회고 작성하기 / 회고 수정하기
+        btnPrimary.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (cards == null || cards.isEmpty()) return; // 아직 불러오는 중
+                int current = vpNodeCards.getCurrentItem();
+
+                if (selectedIndex == -1) {
+                    // 아직 선택 안 함 → 지금 보는 카드를 선택
+                    long nodeId = cards.get(current).nodeId;
+                    if (nodeId == -1) {
+                        markSelected(current);
+                    } else {
+                        saveSelection(current, nodeId);
+                    }
+                } else if (current == selectedIndex) {
+                    // 선택한 카드 → 회고 작성(수정) 화면 열기
+                    openRetrospect();
+                }
+            }
+        });
+
+        // 오른쪽 버튼: 비교하기
+        btnCompare.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openCompare();
+            }
+        });
+    }
+    void saveSelection(int position, long nodeId) {
+        btnPrimary.setEnabled(false);
+        AppDatabase.IO.execute(() -> {
+            boolean ok;
+            try {
+                ok = AppDatabase.get(getApplicationContext()).worldDao()
+                        .selectNode(nodeId, System.currentTimeMillis());
+            } catch (Exception e) {
+                ok = false;
+            }
+            boolean saved = ok;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!saved) {
+                    Toast.makeText(this, "선택을 저장하지 못했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show();
+                    updateButtons(vpNodeCards.getCurrentItem());
+                    return;
+                }
+                markSelected(position);
+                Intent result = new Intent();
+                result.putExtra(RESULT_SELECTED_NODE_ID, nodeId);
+                setResult(RESULT_OK, result);
+            });
+        });
+    }
+    void markSelected(int position) {
+        selectedIndex = position;
+        adapter.setSelectedIndex(position);
+        updateButtons(vpNodeCards.getCurrentItem());
     }
 
-    private void setupViewPager() {
-        vpNodeCards.setAdapter(new NodeCardAdapter(cards));
-        vpNodeCards.setOffscreenPageLimit(1);
-        vpNodeCards.setPageTransformer(new MarginPageTransformer(dpToPx(16)));
+    void loadCardsFromDb(long[] nodeIds) {
+        long startNodeId = getIntent().getLongExtra(EXTRA_START_NODE_ID, -1);
+        int branchNumber = getIntent().getIntExtra(EXTRA_BRANCH_NUMBER, 1);
 
+        AppDatabase.IO.execute(() -> {
+            WorldDao dao = AppDatabase.get(getApplicationContext()).worldDao();
+            ArrayList<NodeCard> loaded = new ArrayList<>();
+            RetrospectEntity retrospect = null;
+            for (long id : nodeIds) {
+                NodeEntity e = dao.getNode(id);
+                if (e == null) continue;
+                NodeCard card = new NodeCard(branchNumber, e.title,
+                        e.values.toArray(new String[0]),
+                        e.expect, e.worry, e.giveUp, e.satisfaction);
+                card.nodeId = e.id;
+                card.selected = e.selectedAt != null;
+                if (card.selected && retrospect == null) retrospect = dao.getRetrospect(e.id);
+                loaded.add(card);
+            }
+
+            RetrospectEntity savedRetrospect = retrospect;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (savedRetrospect != null) applyRetrospect(savedRetrospect);
+                if (loaded.isEmpty()) {
+                    Toast.makeText(this, "노드를 찾을 수 없습니다.", Toast.LENGTH_SHORT).show();
+                    finish();
+                    return;
+                }
+                cards = loaded;
+                int start = 0;
+                for (int i = 0; i < cards.size(); i++) {
+                    if (cards.get(i).nodeId == startNodeId) start = i;
+                    if (cards.get(i).selected) selectedIndex = i;
+                }
+                showCards(start);
+            });
+        });
+    }
+
+    void applyRetrospect(RetrospectEntity r) {
+        reviewWritten = true;
+        savedChips = RetrospectActivity.chipsFromValues(r);
+        savedCustom = r.customValue;
+        savedGain = r.gain;
+        savedHardship = r.hardship;
+        savedLoss = r.loss;
+        savedSatisfaction = r.satisfaction;
+    }
+
+    void showCards(int startPosition) {
+        setupViewPager();
+        setupIndicator();
+        if (selectedIndex != -1) adapter.setSelectedIndex(selectedIndex);
+        vpNodeCards.setCurrentItem(startPosition, false);
+        updateIndicator(startPosition);
+        updateButtons(startPosition);
+    }
+
+    // 카드를 옆으로 넘기는 화면 설정
+    void setupViewPager() {
+        adapter = new NodeCardAdapter(cards);
+        vpNodeCards.setAdapter(adapter);
+        vpNodeCards.setOffscreenPageLimit(1);
+        vpNodeCards.setPageTransformer(new MarginPageTransformer(dpToPx(16))); // 카드 사이 간격
+
+        // 옆 카드가 살짝 보이게 양옆에 여백 주기
         RecyclerView innerList = (RecyclerView) vpNodeCards.getChildAt(0);
-        int side = dpToPx(48);
-        innerList.setPadding(side, 0, side, 0);
+        innerList.setPadding(dpToPx(48), 0, dpToPx(48), 0);
         innerList.setClipToPadding(false);
         innerList.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
+        // 카드를 넘길 때마다 실행
         vpNodeCards.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
             @Override
             public void onPageSelected(int position) {
                 updateIndicator(position);
+                updateButtons(position);
             }
         });
     }
 
-    private void setupIndicator() {
+    // 회고 작성 화면 열기 (값을 넘기고, 결과를 돌려받음)
+    void openRetrospect() {
+        NodeCard selected = cards.get(selectedIndex);
+
+        Intent intent = new Intent(getApplicationContext(), RetrospectActivity.class);
+        intent.putExtra("vsTitle", cards.size() >= 2
+                ? cards.get(0).title + " VS " + cards.get(1).title
+                : selected.title);
+        intent.putExtra("nodeTitle", selected.title);
+        intent.putExtra(RetrospectActivity.EXTRA_NODE_ID, selected.nodeId);
+        intent.putExtra("pastExpect", selected.expect);
+        intent.putExtra("pastWorry", selected.worry);
+        intent.putExtra("pastGiveUp", selected.giveUp);
+
+        // 이미 회고를 썼으면 → 전에 쓴 내용도 같이 보내기 (수정하기)
+        if (reviewWritten) {
+            intent.putExtra("chipSelected", savedChips);
+            intent.putExtra("customValue", savedCustom);
+            intent.putExtra("gainText", savedGain);
+            intent.putExtra("hardshipText", savedHardship);
+            intent.putExtra("lossText", savedLoss);
+            intent.putExtra("satisfaction", savedSatisfaction);
+        }
+
+        startActivityForResult(intent, REQUEST_RETROSPECT);
+    }
+    void openCompare() {
+        if (selectedIndex == -1 || !reviewWritten) return;
+        Intent intent = new Intent(getApplicationContext(), CompareActivity.class);
+        long chosenId = cards.get(selectedIndex).nodeId;
+        if (chosenId != -1) {
+            long otherId = -1;
+            for (int i = 0; i < cards.size(); i++) {
+                if (i != selectedIndex) otherId = cards.get(i).nodeId;
+            }
+            intent.putExtra(CompareActivity.EXTRA_CHOSEN_NODE_ID, chosenId);
+            intent.putExtra(CompareActivity.EXTRA_OTHER_NODE_ID, otherId);
+        }
+        startActivityForResult(intent, REQUEST_COMPARE);
+    }
+
+    // 회고 화면에서 "작성 완료"를 누르고 돌아오면 실행
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_COMPARE && resultCode == CompareActivity.RESULT_BACK_TO_TREE) {
+            finish();
+            return;
+        }
+        if (requestCode == REQUEST_RETROSPECT && resultCode == RESULT_OK && data != null) {
+            reviewWritten = true;
+
+            // 돌려받은 회고 내용 저장
+            savedChips = data.getBooleanArrayExtra("chipSelected");
+            savedCustom = data.getStringExtra("customValue");
+            savedGain = data.getStringExtra("gainText");
+            savedHardship = data.getStringExtra("hardshipText");
+            savedLoss = data.getStringExtra("lossText");
+            savedSatisfaction = data.getIntExtra("satisfaction", 7);
+
+            updateButtons(vpNodeCards.getCurrentItem());
+        }
+    }
+
+    // 상태에 따라 버튼 글자와 색 바꾸기
+    void updateButtons(int position) {
+        if (selectedIndex == -1) {
+            // 아직 선택 안 함
+            setButton(btnPrimary, "선택", true);
+            setButton(btnCompare, "비교하기", false);
+        } else if (position == selectedIndex) {
+            // 내가 선택한 카드를 보는 중
+            if (reviewWritten) {
+                setButton(btnPrimary, "회고 수정하기", true);
+            } else {
+                setButton(btnPrimary, "회고 작성하기", true);
+            }
+            setButton(btnCompare, "비교하기", reviewWritten);
+        } else {
+            // 선택하지 않은 카드를 보는 중
+            setButton(btnPrimary, "회고 작성하기", false);
+            setButton(btnCompare, "비교하기", reviewWritten);
+        }
+    }
+
+    // 버튼 하나를 활성(흰색) 또는 비활성(회색)으로
+    void setButton(Button button, String text, boolean active) {
+        button.setText(text);
+        button.setEnabled(active);
+        if (active) {
+            button.setBackgroundResource(R.drawable.bg_node_btn_select);
+            button.setTextColor(0xFF111111);
+        } else {
+            button.setBackgroundResource(R.drawable.bg_node_btn_compare);
+            button.setTextColor(0xFF8A8A8A);
+        }
+    }
+
+    // 아래쪽 점 표시 만들기
+    void setupIndicator() {
         layoutIndicator.removeAllViews();
         for (int i = 0; i < cards.size(); i++) {
             View dot = new View(this);
-            LinearLayout.LayoutParams params =
-                    new LinearLayout.LayoutParams(dpToPx(6), dpToPx(6));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dpToPx(6), dpToPx(6));
             params.setMargins(dpToPx(3), 0, dpToPx(3), 0);
             dot.setLayoutParams(params);
             dot.setBackgroundResource(R.drawable.bg_node_indicator);
@@ -84,28 +346,22 @@ public class NodeSelectActivity extends AppCompatActivity {
         updateIndicator(0);
     }
 
-    private void updateIndicator(int selectedPosition) {
+    // 지금 보는 카드의 점만 길쭉하게
+    void updateIndicator(int selectedPosition) {
         for (int i = 0; i < layoutIndicator.getChildCount(); i++) {
             View dot = layoutIndicator.getChildAt(i);
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) dot.getLayoutParams();
-            params.width = dpToPx(i == selectedPosition ? 40 : 6);
+            if (i == selectedPosition) {
+                params.width = dpToPx(40);
+            } else {
+                params.width = dpToPx(6);
+            }
             dot.setLayoutParams(params);
         }
     }
 
-    // TODO: 나중에 실제 데이터로 바꾸기 (지금은 예시)
-    private List<NodeCard> createSampleCards() {
-        List<NodeCard> list = new ArrayList<>();
-        list.add(new NodeCard(1, "취업하기", false,
-                Arrays.asList("안정", "성장", "인정"),
-                "졸업 후 돈을 바로 벌 수 있다.", "", "", 7));
-        list.add(new NodeCard(2, "대학원 진학하기", false,
-                Arrays.asList("안정", "성장", "인정"),
-                "졸업 후 돈을 바로 벌 수 있다.", "", "", 7));
-        return list;
-    }
-
-    private int dpToPx(int dp) {
+    // dp 단위를 픽셀로 바꾸기
+    int dpToPx(int dp) {
         return Math.round(dp * getResources().getDisplayMetrics().density);
     }
 }
