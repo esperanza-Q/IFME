@@ -19,4 +19,9 @@
     <color name="result_card_bg">#161826</color>
     <color name="result_pill_border">#FF5D7AFA</color>
     <color name="result_tab_line">#FF3A3F4B</color>
+    <color name="result_path_chip_bg">#FF263D75</color>
+    <color name="result_value_top_bg">#FF071E3D</color>
+    <color name="result_value_top_text">#FF339CFF</color>
+    <color name="result_value_bg">#FF212737</color>
+    <color name="result_value_text">#FFEDEDED</color>
 </resources>

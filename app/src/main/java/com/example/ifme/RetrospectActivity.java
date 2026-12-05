@@ -19,6 +19,8 @@ import com.example.ifme.data.RetrospectEntity;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.example.ifme.data.NodeEntity;
+
 public class RetrospectActivity extends AppCompatActivity {
 
     public static final String EXTRA_NODE_ID = "nodeId";
@@ -94,6 +96,7 @@ public class RetrospectActivity extends AppCompatActivity {
         // 노드 선택 화면에서 넘겨준 값 받기
         Intent intent = getIntent();
         nodeId = intent.getLongExtra(EXTRA_NODE_ID, -1);
+        updateDoneButtonText();
         String vsTitle = intent.getStringExtra("vsTitle");
         String nodeTitle = intent.getStringExtra("nodeTitle");
         String pastExpect = intent.getStringExtra("pastExpect");
@@ -173,6 +176,22 @@ public class RetrospectActivity extends AppCompatActivity {
                     saveToDb();
                 }
             }
+        });
+    }
+
+    // 메인 노드일 때만 버튼을 "월드 종료"로 바꾸기
+    void updateDoneButtonText() {
+        if (nodeId == -1) return;   // DB 없는 테스트 모드는 기존 텍스트 유지
+
+        AppDatabase.IO.execute(() -> {
+            NodeEntity node = AppDatabase.get(getApplicationContext())
+                    .worldDao().getNode(nodeId);
+            boolean isMainNode = node != null && node.parentNodeId == null;
+
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (isMainNode) btnDone.setText("월드 종료");
+            });
         });
     }
     void saveToDb() {

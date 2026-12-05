@@ -154,6 +154,13 @@ public class TreeActivity extends AppCompatActivity {
 
         findViewById(R.id.btnTreeBack).setOnClickListener(v -> finish());
 
+        // [임시] 세계 최종 결과 화면 테스트용: 테스트 끝나면 삭제
+        findViewById(R.id.btnTestResult).setOnClickListener(v -> {
+            Intent intent = new Intent(this, WorldResultActivity.class);
+            if (worldId != -1) intent.putExtra(WorldResultActivity.EXTRA_WORLD_ID, worldId);
+            startActivity(intent);
+        });
+
         TextView worldTitle = findViewById(R.id.tvWorldTitle);
         worldTitle.setTypeface(
                 ResourcesCompat.getFont(this, R.font.pretendard_semibold)

@@ -166,6 +166,48 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- 나의 선택 경로: 마지막 선택지는 항상 표시, "..."는 마지막 직전 -->
+            <TextView
+                style="@style/ResultPlainTitle"
+                android:layout_marginTop="24dp"
+                android:text="나의 선택 경로" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:overScrollMode="never"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/layout_path_chips"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <!-- 나의 핵심 가치 TOP 3 -->
+            <TextView
+                style="@style/ResultPlainTitle"
+                android:layout_marginTop="24dp"
+                android:text="나의 핵심 가치 TOP 3" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:overScrollMode="never"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/layout_value_chips"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
             <!-- 탭: 예상 vs 현실 / 현실 vs 평행세계 -->
             <LinearLayout
                 android:layout_width="match_parent"
