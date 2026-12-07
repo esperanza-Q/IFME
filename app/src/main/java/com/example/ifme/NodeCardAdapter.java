@@ -90,6 +90,21 @@ public class NodeCardAdapter extends RecyclerView.Adapter<NodeCardAdapter.CardVi
             tvExpect = itemView.findViewById(R.id.tv_expect);
             tvWorry = itemView.findViewById(R.id.tv_worry);
             tvSatisfaction = itemView.findViewById(R.id.tv_satisfaction);
+            fitMaxLines(tvExpect);
+            fitMaxLines(tvWorry);
         }
+    }
+
+    static final int MAX_BODY_LINES = 5;
+
+    static void fitMaxLines(TextView tv) {
+        tv.addOnLayoutChangeListener((v, left, top, right, bottom,
+                                      oldLeft, oldTop, oldRight, oldBottom) -> {
+            int available = (bottom - top) - tv.getPaddingTop() - tv.getPaddingBottom();
+            int lineHeight = tv.getLineHeight();
+            if (available <= 0 || lineHeight <= 0) return;
+            int lines = Math.max(1, Math.min(MAX_BODY_LINES, available / lineHeight));
+            if (tv.getMaxLines() != lines) tv.post(() -> tv.setMaxLines(lines));
+        });
     }
 }
