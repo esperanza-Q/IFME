@@ -1,11 +1,27 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
+
+// local.properties 읽기
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+val aiBaseUrl = localProperties.getProperty("AI_BASE_URL") ?: "http://10.0.2.2:8000/"
+val aiApiKey = localProperties.getProperty("AI_API_KEY") ?: ""
 
 android {
     namespace = "com.example.ifme"
     compileSdk {
         version = release(37)
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     defaultConfig {
@@ -16,6 +32,10 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // BuildConfig 상수로 주입
+        buildConfigField("String", "AI_BASE_URL", "\"$aiBaseUrl\"")
+        buildConfigField("String", "AI_API_KEY", "\"$aiApiKey\"")
     }
 
     buildTypes {
@@ -47,6 +67,12 @@ dependencies {
     implementation(libs.material)
     implementation(libs.room.runtime)
     annotationProcessor(libs.room.compiler)
+
+    // FastAPI 연동용 Retrofit2 & Gson
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
