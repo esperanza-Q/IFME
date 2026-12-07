@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -15,6 +16,10 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.ifme.ai.AiHttp;
+import com.example.ifme.ai.AiResult;
+import com.example.ifme.ai.CompareSummaryDto;
+import com.example.ifme.ai.CompareSummaryRepository;
 import com.example.ifme.data.AppDatabase;
 import com.example.ifme.data.NodeEntity;
 import com.example.ifme.data.RetrospectEntity;
@@ -25,12 +30,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 비교하기 화면.
+ * 비교하기 화면
  * 탭 0: 예상 vs 현실 (내가 고른 노드의 예상 / 그 노드의 회고)
  * 탭 1: 현실 vs 평행세계 (내가 고른 노드의 회고 / 고르지 않은 노드의 예상)
- * 화면은 하나이고, 탭을 누르면 같은 카드와 벤다이어그램에 들어가는 데이터만 바뀐다.
- * 노드 선택 화면에서 선택한 노드 id(+ 형제 노드 id)를 받아 DB에서 불러온다.
- * id 없이 열면 예시(가짜) 데이터를 보여준다.
  */
 public class CompareActivity extends AppCompatActivity {
 
@@ -50,14 +52,17 @@ public class CompareActivity extends AppCompatActivity {
     private TextView vennTitle, vennLeftOnly, vennBoth, vennRightOnly;
     private TextView legendLeft, legendRight;
 
-    // ===== 화면에 보여줄 데이터 =====
+    // 화면에 보여줄 데이터
     private String chosenNodeName, otherNodeName;
-    private List<String> expectGood, expectBad, expectValues;     // 선택 노드의 예상
+    private List<String> expectGood, expectBad, expectValues; // 선택 노드의 예상
     private int expectSatisfaction;
-    private List<String> realGood, realBad, realValues;           // 선택 노드의 회고
+    private List<String> realGood, realBad, realValues; // 선택 노드의 회고
     private int realSatisfaction;
     private List<String> parallelGood, parallelBad, parallelValues; // 미선택 노드의 예상
     private int parallelSatisfaction;
+    private List<String> parallelRealGood, parallelRealBad;
+
+    private volatile boolean screenClosed = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -131,6 +136,8 @@ public class CompareActivity extends AppCompatActivity {
 
                 realGood = lines(retro.gain);
                 realBad = lines(retro.hardship);
+                parallelRealGood = realGood;
+                parallelRealBad = realBad;
                 realValues = new ArrayList<>(retro.values);
                 realSatisfaction = retro.satisfaction;
 
@@ -150,8 +157,57 @@ public class CompareActivity extends AppCompatActivity {
                     tabParallel.setAlpha(0.4f);
                 }
                 showTab(currentTab);
+                requestAiSummary(chosenId);
             });
         });
+    }
+
+    private void requestAiSummary(long chosenId) {
+        AiHttp.NETWORK.execute(() -> {
+            AiResult<CompareSummaryDto.Response> result;
+            try {
+                result = CompareSummaryRepository.loadForCompare(getApplicationContext(), chosenId);
+            } catch (Exception e) {
+                Log.w("CompareSummary", "AI 요약 처리 중 오류, DB 문장으로 표시", e);
+                return;
+            }
+            if (result == null || !result.isSuccess() || screenClosed) return;
+            CompareSummaryDto.Response body = result.body;
+            runOnUiThread(() -> {
+                if (screenClosed || isFinishing() || isDestroyed()) return;
+                applyAiSummary(body);
+            });
+        });
+    }
+
+    private void applyAiSummary(CompareSummaryDto.Response body) {
+        if (body.expectVsReal != null) {
+            if (body.expectVsReal.expect != null) {
+                expectGood = body.expectVsReal.expect.goodOrEmpty();
+                expectBad = body.expectVsReal.expect.badOrEmpty();
+            }
+            if (body.expectVsReal.real != null) {
+                realGood = body.expectVsReal.real.goodOrEmpty();
+                realBad = body.expectVsReal.real.badOrEmpty();
+            }
+        }
+        if (body.parallel != null) {
+            if (body.parallel.real != null) {
+                parallelRealGood = body.parallel.real.goodOrEmpty();
+                parallelRealBad = body.parallel.real.badOrEmpty();
+            }
+            if (body.parallel.parallel != null) {
+                parallelGood = body.parallel.parallel.goodOrEmpty();
+                parallelBad = body.parallel.parallel.badOrEmpty();
+            }
+        }
+        showTab(currentTab);
+    }
+
+    @Override
+    protected void onDestroy() {
+        screenClosed = true;
+        super.onDestroy();
     }
     static List<String> lines(String text) {
         List<String> result = new ArrayList<>();
@@ -184,7 +240,7 @@ public class CompareActivity extends AppCompatActivity {
             fillVenn(expectValues, realValues);
         } else {
             CompareCardHelper.bind(cardLeft, chosenNodeName, "현실",
-                    realGood, realBad, realSatisfaction);
+                    parallelRealGood, parallelRealBad, realSatisfaction);
             CompareCardHelper.bind(cardRight, otherNodeName, "평행세계",
                     parallelGood, parallelBad, parallelSatisfaction);
             vennTitle.setText("현실 가치 vs 평행세계 가치");
@@ -225,6 +281,8 @@ public class CompareActivity extends AppCompatActivity {
         realBad = Arrays.asList("초봉 낮을 수 있음", "진로 탐색 부족", "적성 확인 부족", "저쩌구");
         realValues = Arrays.asList("안정성", "도전");
         realSatisfaction = 7;
+        parallelRealGood = realGood;
+        parallelRealBad = realBad;
 
         parallelGood = Arrays.asList("빠르게 경제적 독립", "빠른 수입 시작", "취업 불안 해소", "어쩌구");
         parallelBad = Arrays.asList("초봉 낮을 수 있음", "진로 탐색 부족", "적성 확인 부족", "저쩌구");

@@ -22,6 +22,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.ifme.ai.LocalNetworkPermission;
 import com.example.ifme.data.AppDatabase;
 import com.example.ifme.data.WorldEntity;
 import com.example.ifme.data.WorldWithNodeCount;
@@ -34,6 +35,8 @@ import java.util.Locale;
 public class MainActivity extends AppCompatActivity {
 
     private static final int RECENT_WORLD_COUNT = 3;
+
+    private final LocalNetworkPermission localNetworkPermission = LocalNetworkPermission.register(this);
 
     @Override
     protected void onResume() {
@@ -84,6 +87,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        localNetworkPermission.requestIfNeeded();
 
         // 상단 상태바를 흰색 배경 + 어두운 아이콘으로 맞춤
         getWindow().setStatusBarColor(Color.WHITE);

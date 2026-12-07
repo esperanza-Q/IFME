@@ -36,13 +36,21 @@ android {
         // BuildConfig 상수로 주입
         buildConfigField("String", "AI_BASE_URL", "\"$aiBaseUrl\"")
         buildConfigField("String", "AI_API_KEY", "\"$aiApiKey\"")
+        manifestPlaceholders["usesCleartextTraffic"] = "false"
     }
 
     buildTypes {
+        getByName("debug") {
+            buildConfigField("String", "AI_BASE_URL", "\"$aiBaseUrl\"")
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
+        }
         release {
             optimization {
                 enable = false
             }
+            val releaseBaseUrl = localProperties.getProperty("AI_RELEASE_BASE_URL") ?: aiBaseUrl
+            buildConfigField("String", "AI_BASE_URL", "\"$releaseBaseUrl\"")
+            manifestPlaceholders["usesCleartextTraffic"] = "false"
         }
         // 계측 테스트(androidTest) 전용 빌드.
         // 패키지 이름이 com.example.ifme.uitest 로 달라서, 테스트 설치/삭제가
@@ -50,6 +58,8 @@ android {
         create("uiTest") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".uitest"
+            buildConfigField("String", "AI_BASE_URL", "\"$aiBaseUrl\"")
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
         }
     }
     // androidTest 는 uiTest 빌드로만 실행 (명령: ./gradlew connectedUiTestAndroidTest)

@@ -13,6 +13,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.ifme.ai.CompareSummaryRepository;
 import com.example.ifme.data.AppDatabase;
 import com.example.ifme.data.RetrospectEntity;
 import com.example.ifme.data.WorldDao;
@@ -275,6 +276,7 @@ public class RetrospectActivity extends AppCompatActivity {
                     Toast.makeText(this, "회고를 저장하지 못했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show();
                     return;
                 }
+                CompareSummaryRepository.regenerateInBackground(getApplicationContext(), nodeId);
                 if (finishedWorldId != -1) {
                     finishWorld(finishedWorldId);
                 } else {
