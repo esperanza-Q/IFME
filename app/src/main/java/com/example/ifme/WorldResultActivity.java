@@ -22,6 +22,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.example.ifme.data.AppDatabase;
 import com.example.ifme.data.NodeEntity;
+import com.example.ifme.data.RetrospectEntity;
 import com.example.ifme.data.WorldDao;
 import com.example.ifme.data.WorldEntity;
 
@@ -35,14 +36,14 @@ public class WorldResultActivity extends AppCompatActivity {
 
     public static final String EXTRA_WORLD_ID = "worldId";
 
-    private static final int TAB_EXPECT = 0;    // 예상 vs 현실
-    private static final int TAB_PARALLEL = 1;  // 현실 vs 평행세계
+    private static final int TAB_EXPECT = 0;
+    private static final int TAB_PARALLEL = 1;
 
     private View tabExpect;
     private View tabParallel;
 
-    // 임시 더미 데이터 (나중에 Intent로 받은 실제 데이터로 교체)
-    // [탭] 0: 왼쪽, 1: 오른쪽
+    private int currentTab = TAB_EXPECT;
+
     private final String[][] labels = {
             {"예상", "현실"},
             {"현실", "평행세계"}
@@ -59,9 +60,9 @@ public class WorldResultActivity extends AppCompatActivity {
             {"업무 스트레스와 일상생활의 균형 부족...",
                     "경제적 부담과 불확실한 진로가 걱정된 듯 하다"}
     };
-    private final int[][] satisfaction = {
-            {6, 8},
-            {8, 7}
+    private final String[][] scoreText = {
+            {"6", "8"},
+            {"8", "7"}
     };
 
     @Override
@@ -110,6 +111,14 @@ public class WorldResultActivity extends AppCompatActivity {
             List<NodeEntity> nodes = world == null ? null : dao.getNodes(worldId);
             int retroCount = world == null ? 0 : dao.countRetrospects(worldId);
 
+            NodeEntity chosenMain = null;
+            if (nodes != null) {
+                for (NodeEntity n : nodes) {
+                    if (n.parentNodeId == null && n.selectedAt != null) { chosenMain = n; break; }
+                }
+            }
+            RetrospectEntity chosenRetro = chosenMain == null ? null : dao.getRetrospect(chosenMain.id);
+
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (world == null) {
@@ -117,7 +126,6 @@ public class WorldResultActivity extends AppCompatActivity {
                     finish();
                     return;
                 }
-                // 메인 노드 중 선택한 쪽을 앞에(파란색), 아직 안 골랐으면 선택지1 vs 선택지2
                 NodeEntity chosen = null, other = null;
                 for (NodeEntity n : nodes) {
                     if (n.parentNodeId != null) continue;
@@ -137,8 +145,47 @@ public class WorldResultActivity extends AppCompatActivity {
 
                 bindPath(buildPath(nodes));
                 bindTopValues(buildTopValues(nodes));
+
+                bindTabData(chosen, other, chosenRetro);
+                showTab(currentTab);
             });
         });
+    }
+
+    private void bindTabData(NodeEntity chosen, NodeEntity other, RetrospectEntity retro) {
+        String expectGain = chosen == null ? null : chosen.expect;
+        String expectWorry = chosen == null ? null : chosen.worry;
+        Integer expectScore = chosen == null ? null : chosen.satisfaction;
+
+        String realGain = retro == null ? null : retro.gain;
+        String realHardship = retro == null ? null : retro.hardship;
+        Integer realScore = retro == null ? null : retro.satisfaction;
+
+        String parallelGain = other == null ? null : other.expect;
+        String parallelWorry = other == null ? null : other.worry;
+        Integer parallelScore = other == null ? null : other.satisfaction;
+
+        performance[TAB_EXPECT][0] = orEmpty(expectGain);
+        performance[TAB_EXPECT][1] = orEmpty(realGain);
+        problem[TAB_EXPECT][0] = orEmpty(expectWorry);
+        problem[TAB_EXPECT][1] = orEmpty(realHardship);
+        scoreText[TAB_EXPECT][0] = scoreOrDash(expectScore);
+        scoreText[TAB_EXPECT][1] = scoreOrDash(realScore);
+
+        performance[TAB_PARALLEL][0] = orEmpty(realGain);
+        performance[TAB_PARALLEL][1] = orEmpty(parallelGain);
+        problem[TAB_PARALLEL][0] = orEmpty(realHardship);
+        problem[TAB_PARALLEL][1] = orEmpty(parallelWorry);
+        scoreText[TAB_PARALLEL][0] = scoreOrDash(realScore);
+        scoreText[TAB_PARALLEL][1] = scoreOrDash(parallelScore);
+    }
+
+    private static String orEmpty(String text) {
+        return text == null || text.trim().isEmpty() ? "작성한 내용이 없어요" : text;
+    }
+
+    private static String scoreOrDash(Integer score) {
+        return score == null ? "-" : String.valueOf(score);
     }
 
     private void bindSummary() {
@@ -148,7 +195,6 @@ public class WorldResultActivity extends AppCompatActivity {
         ((TextView) findViewById(R.id.tv_node_count)).setText(numberWithUnit(62, "개"));
         ((TextView) findViewById(R.id.tv_retro_count)).setText(numberWithUnit(16, "개"));
 
-        // 임시 더미 데이터
         List<String> path = new ArrayList<>();
         path.add("대학원 진학");
         path.add("연구 집중");
@@ -164,7 +210,6 @@ public class WorldResultActivity extends AppCompatActivity {
         bindTopValues(values);
     }
 
-    // 선택한 노드를 선택한 순서대로 모은 경로 (제목만)
     private List<String> buildPath(List<NodeEntity> nodes) {
         List<NodeEntity> selected = new ArrayList<>();
         for (NodeEntity n : nodes) {
@@ -177,7 +222,6 @@ public class WorldResultActivity extends AppCompatActivity {
         return path;
     }
 
-    // 선택한 노드들의 가치 중 많이 나온 순서대로 최대 3개 (선택한 노드가 없으면 전체 노드 기준)
     private List<String> buildTopValues(List<NodeEntity> nodes) {
         Map<String, Integer> counts = new LinkedHashMap<>();
         boolean anySelected = false;
@@ -195,7 +239,6 @@ public class WorldResultActivity extends AppCompatActivity {
             }
         }
         List<Map.Entry<String, Integer>> entries = new ArrayList<>(counts.entrySet());
-        // 같은 횟수면 먼저 나온 순서 유지 (Collections.sort는 안정 정렬)
         Collections.sort(entries, (a, b) -> Integer.compare(b.getValue(), a.getValue()));
 
         List<String> top = new ArrayList<>();
@@ -203,7 +246,6 @@ public class WorldResultActivity extends AppCompatActivity {
         return top;
     }
 
-    // 선택 경로 섹션, 5개 이상이면 앞 3개 + "..." + 마지막 선택지, 4개 이하면 전부 표시
     private void bindPath(List<String> path) {
         LinearLayout container = findViewById(R.id.layout_path_chips);
         container.removeAllViews();
@@ -240,7 +282,6 @@ public class WorldResultActivity extends AppCompatActivity {
         }
     }
 
-    // 핵심 가치 섹션, 1위만 파란 강조
     private void bindTopValues(List<String> values) {
         LinearLayout container = findViewById(R.id.layout_value_chips);
         container.removeAllViews();
@@ -276,8 +317,8 @@ public class WorldResultActivity extends AppCompatActivity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    // 탭을 바꾸면 밑줄과 아래 내용이 같이 바뀜
     private void showTab(int tab) {
+        currentTab = tab;
         tabExpect.setSelected(tab == TAB_EXPECT);
         tabParallel.setSelected(tab == TAB_PARALLEL);
 
@@ -286,27 +327,24 @@ public class WorldResultActivity extends AppCompatActivity {
         bindRow(R.id.row_problem_1, labels[tab][0], problem[tab][0]);
         bindRow(R.id.row_problem_2, labels[tab][1], problem[tab][1]);
         bindScore(R.id.row_score,
-                labels[tab][0], satisfaction[tab][0],
-                labels[tab][1], satisfaction[tab][1]);
+                labels[tab][0], scoreText[tab][0],
+                labels[tab][1], scoreText[tab][1]);
     }
 
-    // "예상" 이름표 + 말풍선 한 줄
     private void bindRow(int rowId, String label, String text) {
         View row = findViewById(rowId);
         ((TextView) row.findViewById(R.id.tv_label)).setText(label);
         ((TextView) row.findViewById(R.id.tv_text)).setText(text);
     }
 
-    // 예상, 현실
-    private void bindScore(int rowId, String label1, int value1, String label2, int value2) {
+    private void bindScore(int rowId, String label1, String value1, String label2, String value2) {
         View row = findViewById(rowId);
         ((TextView) row.findViewById(R.id.tv_label_1)).setText(label1);
-        ((TextView) row.findViewById(R.id.tv_value_1)).setText(String.valueOf(value1));
+        ((TextView) row.findViewById(R.id.tv_value_1)).setText(value1);
         ((TextView) row.findViewById(R.id.tv_label_2)).setText(label2);
-        ((TextView) row.findViewById(R.id.tv_value_2)).setText(String.valueOf(value2));
+        ((TextView) row.findViewById(R.id.tv_value_2)).setText(value2);
     }
 
-    // "선택지 1 vs 선택지 2": 앞의 선택지만 파란색
     private CharSequence mainNodeText(String chosen, String other) {
         SpannableStringBuilder sb = new SpannableStringBuilder(chosen);
         sb.setSpan(new ForegroundColorSpan(ContextCompat.getColor(this, R.color.primary_blue)),
@@ -315,7 +353,6 @@ public class WorldResultActivity extends AppCompatActivity {
         return sb;
     }
 
-    // 숫자만 파란색
     private CharSequence numberWithUnit(int number, String unit) {
         String num = String.valueOf(number);
         SpannableStringBuilder sb = new SpannableStringBuilder(num);
