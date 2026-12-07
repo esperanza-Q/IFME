@@ -90,6 +90,8 @@ public class TreeActivity extends AppCompatActivity {
     private int plusSize;
 
 
+    private boolean worldFinished = false;
+
     private TreeLayoutManager.Node pendingParent;
     private boolean pendingIsLeft;
 
@@ -164,10 +166,6 @@ public class TreeActivity extends AppCompatActivity {
             startActivity(intent);
         });
 
-        // [임시] 세계 요약 카드 화면 확인용: 확인 끝나면 삭제
-        findViewById(R.id.btnTestSummary).setOnClickListener(v ->
-                startActivity(new Intent(this, WorldSummaryCardActivity.class)));
-
         TextView worldTitle = findViewById(R.id.tvWorldTitle);
         worldTitle.setTypeface(
                 ResourcesCompat.getFont(this, R.font.pretendard_semibold)
@@ -211,6 +209,7 @@ public class TreeActivity extends AppCompatActivity {
                 }
                 worldTitleText = world.title;
                 worldTitle.setText(world.title);
+                worldFinished = world.finished;
                 findViewById(R.id.btnTestResult)
                         .setVisibility(world.finished ? View.VISIBLE : View.GONE);
                 rootNode = buildTree(nodes);
@@ -253,6 +252,7 @@ public class TreeActivity extends AppCompatActivity {
     }
 
     private void saveChildNode(TreeLayoutManager.Node parent, boolean isLeft, Intent data) {
+        if (worldFinished) return;
         if (parent == null || (isLeft ? parent.left != null : parent.right != null)) return;
 
         NodeEntity node = new NodeEntity();
@@ -351,7 +351,7 @@ public class TreeActivity extends AppCompatActivity {
 
 
     private void openNodeCreate(TreeLayoutManager.Node parent, boolean isLeft) {
-        if (parent == null) return;
+        if (parent == null || worldFinished) return;
 
         if (isLeft ? parent.left != null : parent.right != null) return;
 
@@ -390,7 +390,8 @@ public class TreeActivity extends AppCompatActivity {
         plusSize = dp(46);
 
         TreeLayoutManager.Result layout = TreeLayoutManager.calculate(
-                rootNode, expandedPairs,
+                rootNode,
+                worldFinished ? Collections.<TreeLayoutManager.Node>emptySet() : expandedPairs,
                 vw, viewport.getHeight(), cardWidth, cardHeight,
                 rootSize, plusSize,
                 dp(24), dp(100), dp(45), dp(245), dp(46), dp(24));
