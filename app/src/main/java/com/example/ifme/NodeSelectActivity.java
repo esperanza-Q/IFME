@@ -18,6 +18,7 @@ import com.example.ifme.data.AppDatabase;
 import com.example.ifme.data.NodeEntity;
 import com.example.ifme.data.RetrospectEntity;
 import com.example.ifme.data.WorldDao;
+import com.example.ifme.data.WorldEntity;
 
 import java.util.ArrayList;
 
@@ -43,6 +44,7 @@ public class NodeSelectActivity extends AppCompatActivity {
     int selectedIndex = -1;
     boolean reviewWritten = false;
     boolean mainBranch = false;
+    boolean worldFinished = false;
 
     boolean[] savedChips;
     String savedCustom, savedGain, savedHardship, savedLoss;
@@ -93,7 +95,7 @@ public class NodeSelectActivity extends AppCompatActivity {
         btnPrimary.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (cards == null || cards.isEmpty()) return;
+                if (cards == null || cards.isEmpty() || worldFinished) return;
                 int current = vpNodeCards.getCurrentItem();
 
                 if (selectedIndex == -1) {
@@ -156,10 +158,15 @@ public class NodeSelectActivity extends AppCompatActivity {
             ArrayList<NodeCard> loaded = new ArrayList<>();
             RetrospectEntity retrospect = null;
             boolean main = false;
+            boolean finished = false;
             for (long id : nodeIds) {
                 NodeEntity e = dao.getNode(id);
                 if (e == null) continue;
                 if (e.parentNodeId == null) main = true;
+                if (loaded.isEmpty()) {
+                    WorldEntity world = dao.getWorld(e.worldId);
+                    finished = world != null && world.finished;
+                }
                 NodeCard card = new NodeCard(branchNumber, e.title,
                         e.values.toArray(new String[0]),
                         e.expect, e.worry, e.giveUp, e.satisfaction);
@@ -171,9 +178,11 @@ public class NodeSelectActivity extends AppCompatActivity {
 
             RetrospectEntity savedRetrospect = retrospect != null && !retrospect.isDraft ? retrospect : null;
             boolean isMain = main;
+            boolean isFinished = finished;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 mainBranch = isMain;
+                worldFinished = isFinished;
                 if (savedRetrospect != null) applyRetrospect(savedRetrospect);
                 if (loaded.isEmpty()) {
                     Toast.makeText(this, "노드를 찾을 수 없습니다.", Toast.LENGTH_SHORT).show();
@@ -296,6 +305,12 @@ public class NodeSelectActivity extends AppCompatActivity {
     }
 
     void updateButtons(int position) {
+        if (worldFinished) {
+            boolean reviewedCard = reviewWritten && position == selectedIndex;
+            setButton(btnPrimary, reviewedCard ? "회고 완료" : "종료된 세계", false);
+            setButton(btnCompare, "비교하기", reviewWritten);
+            return;
+        }
         if (selectedIndex == -1) {
             setButton(btnPrimary, "선택", true);
             setButton(btnCompare, "비교하기", false);
