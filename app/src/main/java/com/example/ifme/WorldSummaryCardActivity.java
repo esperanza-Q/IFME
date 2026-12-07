@@ -4,6 +4,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -17,10 +19,16 @@ import androidx.viewpager2.widget.CompositePageTransformer;
 import androidx.viewpager2.widget.MarginPageTransformer;
 import androidx.viewpager2.widget.ViewPager2;
 
-// 세계 요약 카드: 옆으로 넘기는 카드 두 장 (예상 vs 현실 / 취업하기 vs 대학원 진학하기)
+import com.example.ifme.data.AppDatabase;
+import com.example.ifme.data.WorldDao;
+import com.example.ifme.data.WorldSummaryEntity;
+
 public class WorldSummaryCardActivity extends AppCompatActivity {
 
+    public static final String EXTRA_WORLD_ID = "worldId";
+
     private View[] dots;
+    private ViewPager2 pager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,7 +39,6 @@ public class WorldSummaryCardActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             getWindow().setNavigationBarContrastEnforced(false);
         }
-        // 어두운 배경이라 상태바, 내비게이션 바 아이콘은 흰색
         WindowInsetsControllerCompat controller =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         controller.setAppearanceLightStatusBars(false);
@@ -46,17 +53,46 @@ public class WorldSummaryCardActivity extends AppCompatActivity {
         findViewById(R.id.btn_back).setOnClickListener(v -> finish());
 
         setupPager();
+
+        long worldId = getIntent().getLongExtra(EXTRA_WORLD_ID, -1);
+        if (worldId == -1) {
+            ((TextView) findViewById(R.id.tv_world_title)).setText("졸업 후 첫 커리어, 어디로 갈까");
+            pager.setAdapter(new SummaryCardAdapter());
+        } else {
+            loadSummary(worldId);
+        }
+    }
+
+    private void loadSummary(long worldId) {
+        AppDatabase.IO.execute(() -> {
+            WorldSummaryEntity summary;
+            try {
+                WorldDao dao = AppDatabase.get(getApplicationContext()).worldDao();
+                summary = dao.getWorldSummary(worldId);
+                if (summary == null) summary = SummaryCardGenerator.generateAndSave(dao, worldId);
+            } catch (Exception e) {
+                summary = null;
+            }
+            WorldSummaryEntity loaded = summary;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (loaded == null) {
+                    Toast.makeText(this, "요약 카드를 불러오지 못했어요.", Toast.LENGTH_SHORT).show();
+                    finish();
+                    return;
+                }
+                ((TextView) findViewById(R.id.tv_world_title)).setText(loaded.worldTitle);
+                pager.setAdapter(new SummaryCardAdapter(loaded));
+            });
+        });
     }
 
     private void setupPager() {
-        ViewPager2 pager = findViewById(R.id.pager_summary);
-        pager.setAdapter(new SummaryCardAdapter());
+        pager = findViewById(R.id.pager_summary);
         pager.setOffscreenPageLimit(1);
 
-        // 양옆 카드가 살짝 보이게: 안쪽 RecyclerView 좌우에 여백을 주고 잘라내지 않음
         RecyclerView rv = (RecyclerView) pager.getChildAt(0);
 
-        // 411 x 917 기준 카드 318 x 557: 좌우 여백은 (411 - 318) / 2, 높이는 557 + 위아래 여백 16dp x 2
         int cardWidthPx = SummaryCardAdapter.scaledPx(this, 340);
         int screenWidthPx = getResources().getDisplayMetrics().widthPixels;
         int side = Math.max(0, (screenWidthPx - cardWidthPx) / 2);
@@ -66,13 +102,11 @@ public class WorldSummaryCardActivity extends AppCompatActivity {
         rv.setPadding(side, 0, side, 0);
         rv.setClipToPadding(false);
         pager.setClipChildren(false);
-        // 카드 사이 간격 + 옆 카드는 작게, 가운데로 올수록 원래 크기로
         CompositePageTransformer transformer = new CompositePageTransformer();
         transformer.addTransformer(new MarginPageTransformer(dp(20)));
         transformer.addTransformer((page, position) -> {
-            // position: 가운데 0, 왼쪽 -1, 오른쪽 1
             float ratio = 1f - Math.min(1f, Math.abs(position));
-            float scale = 0.9f + 0.1f * ratio;  // 옆 카드 90%, 가운데 100%
+            float scale = 0.9f + 0.1f * ratio;
             page.setScaleY(scale);
         });
         pager.setPageTransformer(transformer);
@@ -87,7 +121,6 @@ public class WorldSummaryCardActivity extends AppCompatActivity {
         });
     }
 
-    // 선택된 페이지의 점은 길쭉하게, 나머지는 동그랗게
     private void updateDots(int selected) {
         for (int i = 0; i < dots.length; i++) {
             dots[i].setSelected(i == selected);

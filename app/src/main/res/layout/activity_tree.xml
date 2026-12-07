@@ -6,8 +6,6 @@
     android:background="#05101D"
     android:id="@+id/treeRoot">
 
-    <!-- 뒤로가기 -->
-
     <ImageView
         android:id="@+id/btnTreeBack"
         android:layout_width="48dp"
@@ -18,7 +16,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- 세계 제목 -->
     <TextView
         android:id="@+id/tvWorldTitle"
         android:layout_width="wrap_content"
@@ -32,7 +29,6 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- [임시] 세계 최종 결과 화면 테스트용 버튼: 테스트 끝나면 삭제 -->
     <TextView
         android:id="@+id/btnTestResult"
         android:layout_width="wrap_content"
@@ -50,7 +46,6 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@id/tvWorldTitle" />
 
-    <!-- 확대 및 이동 영역 -->
     <com.example.ifme.ZoomableTreeLayout
         android:id="@+id/zoomableTree"
         android:layout_width="0dp"
@@ -61,7 +56,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <!-- 동적 트리 컨테이너 -->
         <FrameLayout
             android:id="@+id/treeContainer"
             android:layout_width="match_parent"
@@ -69,7 +63,6 @@
             android:clipChildren="false"
             android:clipToPadding="false">
 
-            <!-- 노드 연결선 -->
             <com.example.ifme.TreeConnectionView
                 android:id="@+id/treeConnections"
                 android:layout_width="match_parent"

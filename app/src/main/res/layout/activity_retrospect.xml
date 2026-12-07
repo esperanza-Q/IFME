@@ -9,7 +9,6 @@
     android:theme="@style/NodeScreenTheme"
     tools:context=".RetrospectActivity">
 
-    <!-- 헤더 -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="84dp"
@@ -35,7 +34,6 @@
             android:textStyle="bold" />
     </FrameLayout>
 
-    <!-- 아래로 스크롤 -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -49,7 +47,6 @@
             android:paddingEnd="24dp"
             android:paddingBottom="32dp">
 
-            <!-- 제목: 흰 세로줄 + VS 제목 + 선택 노드 제목 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -87,7 +84,6 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- STEP 1 -->
             <TextView style="@style/RetroStepTitle" android:text="STEP 1  실제로 얻은 가치" />
             <TextView style="@style/RetroStepDesc" android:text="이 선택을 함으로써 얻게된 가치를 적어주세요. (최대 3개)" />
 
@@ -116,7 +112,6 @@
                 <TextView android:id="@+id/chip9" style="@style/RetroChip" android:text="의미" />
                 <TextView android:id="@+id/chip10" style="@style/RetroChip" android:text="기타" />
             </LinearLayout>
-            <!-- 기타를 누르면 보이는 직접 입력 칸 -->
             <LinearLayout
                 android:id="@+id/layout_custom_value"
                 android:layout_width="match_parent"
@@ -154,7 +149,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- STEP 2 -->
             <TextView style="@style/RetroStepTitle" android:text="STEP 2  실제로 얻은 것" />
             <TextView style="@style/RetroStepDesc" android:text="이 선택으로 하여금 실제로 무엇을 얻었는지 적어주세요." />
 
@@ -166,7 +160,6 @@
 
             <EditText android:id="@+id/et_gain" style="@style/RetroInput" />
 
-            <!-- STEP 3 -->
             <TextView style="@style/RetroStepTitle" android:text="STEP 3  실제로 겪은 어려움" />
             <TextView style="@style/RetroStepDesc" android:text="예상했던 어려움과 실제로 겪었던 문제를 적어주세요." />
 
@@ -179,7 +172,6 @@
             <EditText android:id="@+id/et_hardship" style="@style/RetroInput" />
 
 
-            <!-- STEP 4 -->
             <TextView style="@style/RetroStepTitle" android:text="STEP 4  선택 후 만족도" />
             <TextView style="@style/RetroStepDesc" android:text="현재 이 선택에 얼마나 만족하는지 선택해주세요." />
 
@@ -205,19 +197,40 @@
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
-            <!-- 작성 완료 (맨 아래) -->
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btn_done"
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="48dp"
-                android:background="@drawable/bg_retro_btn_done"
-                android:stateListAnimator="@null"
-                android:text="작성 완료"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_draft"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_retro_btn_draft"
+                    android:stateListAnimator="@null"
+                    android:text="임시저장"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_done"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_retro_btn_done"
+                    android:stateListAnimator="@null"
+                    android:text="작성 완료"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

@@ -44,24 +44,32 @@ import androidx.core.view.WindowInsetsCompat;
 
 import androidx.core.view.WindowCompat;
 
-/**
- * 트리 화면은 하나의 좌표계를 사용함.
- * 모든 노드 카드, '+' 버튼, 연결선은 확대 전의 treeContainer 안에 배치하고,
- * 확대·축소와 이동은 뷰포트에서 컨테이너 전체에 적용함.
- */
 public class TreeActivity extends AppCompatActivity {
 
     public static final String EXTRA_WORLD_ID = "worldId";
 
-    private long worldId = -1; // -1 이면 DB 없이 열린 테스트 모드
+    private long worldId = -1;
     private String worldTitleText = "";
 
     private final ActivityResultLauncher<Intent> nodeSelectLauncher =
             registerForActivityResult(
                     new ActivityResultContracts.StartActivityForResult(),
                     result -> {
+                        if (result.getResultCode() == RetrospectActivity.RESULT_WORLD_FINISHED) {
+                            openWorldResultAndClose(result.getData());
+                            return;
+                        }
                         if (worldId != -1) loadTreeFromDb(worldId, findViewById(R.id.tvWorldTitle));
                     });
+
+    private void openWorldResultAndClose(Intent data) {
+        long finishedId = data == null ? -1
+                : data.getLongExtra(RetrospectActivity.EXTRA_FINISHED_WORLD_ID, worldId);
+        Intent intent = new Intent(this, WorldResultActivity.class);
+        if (finishedId != -1) intent.putExtra(WorldResultActivity.EXTRA_WORLD_ID, finishedId);
+        startActivity(intent);
+        finish();
+    }
 
     private ZoomableTreeLayout viewport;
     private FrameLayout treeContainer;
@@ -71,8 +79,6 @@ public class TreeActivity extends AppCompatActivity {
     private TreeLayoutManager.Node selectedNode;
     private TreeLayoutManager.Result lastLayout;
 
-    // 형제 노드 중 하나를 선택하면 두 형제 노드 모두의 '+' 버튼을 표시함.
-    // 이 표시 여부는 현재 선택된 노드 정보와 별도로 관리함.
     private final Set<TreeLayoutManager.Node> expandedPairs =
             Collections.newSetFromMap(new IdentityHashMap<TreeLayoutManager.Node, Boolean>());
     private final Map<TreeLayoutManager.Node, View> nodeViews = new IdentityHashMap<>();
@@ -122,7 +128,6 @@ public class TreeActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Edge-to-Edge 설정
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_tree);
         WindowCompat.getInsetsController(
@@ -130,7 +135,6 @@ public class TreeActivity extends AppCompatActivity {
                 getWindow().getDecorView()
         ).setAppearanceLightStatusBars(false);
 
-        // 시스템 상태바와 하단 내비게이션 바 여백 적용
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.treeRoot), (view, insets) -> {
                     Insets bars = insets.getInsets(
@@ -154,10 +158,9 @@ public class TreeActivity extends AppCompatActivity {
 
         findViewById(R.id.btnTreeBack).setOnClickListener(v -> finish());
 
-        // [임시] 세계 최종 결과 화면 테스트용: 테스트 끝나면 삭제
         findViewById(R.id.btnTestResult).setOnClickListener(v -> {
-            Intent intent = new Intent(this, WorldResultActivity.class);
-            if (worldId != -1) intent.putExtra(WorldResultActivity.EXTRA_WORLD_ID, worldId);
+            Intent intent = new Intent(this, WorldSummaryCardActivity.class);
+            if (worldId != -1) intent.putExtra(WorldSummaryCardActivity.EXTRA_WORLD_ID, worldId);
             startActivity(intent);
         });
 
@@ -167,16 +170,15 @@ public class TreeActivity extends AppCompatActivity {
         );
         worldId = getIntent().getLongExtra(EXTRA_WORLD_ID, -1);
         if (worldId != -1) {
+            findViewById(R.id.btnTestResult).setVisibility(View.GONE);
             worldTitle.setText("");
             loadTreeFromDb(worldId, worldTitle);
             return;
         }
 
-        // worldId 없이 열린 경우(단독 테스트용): 기존처럼 Intent 값 또는 예시 데이터로 표시
         String suppliedWorldTitle = getIntent().getStringExtra("worldTitle");
         worldTitle.setText(suppliedWorldTitle == null ? "세계 제목" : suppliedWorldTitle);
 
-        // 임시 세계 데이터이며, 추후 다른 팀원이 구현한 화면의 데이터로 대체할 예정.
         String first = getIntent().getStringExtra("choice1");
         String second = getIntent().getStringExtra("choice2");
 
@@ -205,6 +207,8 @@ public class TreeActivity extends AppCompatActivity {
                 }
                 worldTitleText = world.title;
                 worldTitle.setText(world.title);
+                findViewById(R.id.btnTestResult)
+                        .setVisibility(world.finished ? View.VISIBLE : View.GONE);
                 rootNode = buildTree(nodes);
                 viewport.post(this::renderTree);
             });
@@ -234,7 +238,7 @@ public class TreeActivity extends AppCompatActivity {
         for (NodeEntity e : entities) {
             if (e.selectedAt == null) continue;
             TreeLayoutManager.Node n = byId.get(e.id);
-            if (n == null || n.parent == null) continue; // 트리에 붙지 못한 노드는 무시
+            if (n == null || n.parent == null) continue;
             expandedPairs.add(n.parent);
             if (e.selectedAt > latest) {
                 latest = e.selectedAt;
@@ -318,7 +322,6 @@ public class TreeActivity extends AppCompatActivity {
         return depth;
     }
 
-//다른 팀원 담당 화면을 대체하는 임시팝업 입니다!! (DB 없이 열린 테스트 모드에서만 사용)
     private void showNodeSummary(TreeLayoutManager.Node node) {
         new AlertDialog.Builder(this)
                 .setTitle(node.title)
@@ -338,7 +341,6 @@ public class TreeActivity extends AppCompatActivity {
                 "새 선택지 " + (newNodeCount + 1));
         if (added != null) {
             newNodeCount++;
-            // 추후 실제 NodeCreateActivity에서 이름과 상세 정보를 전달받도록 변경할 예정.
             renderTree();
         }
     }
@@ -347,10 +349,8 @@ public class TreeActivity extends AppCompatActivity {
     private void openNodeCreate(TreeLayoutManager.Node parent, boolean isLeft) {
         if (parent == null) return;
 
-        // 이미 하위 노드가 존재하면 생성 화면을 열지 않음.
         if (isLeft ? parent.left != null : parent.right != null) return;
 
-        // 생성할 노드의 부모와 방향을 기억함.
         pendingParent = parent;
         pendingIsLeft = isLeft;
 
@@ -380,8 +380,6 @@ public class TreeActivity extends AppCompatActivity {
         }
 
         int vw = viewport.getWidth();
-        // 최초 화면의 간격을 유지하도록 카드 크기를 뷰포트 너비 기준으로 계산함.
-        // 트리 콘텐츠 영역이 넓어지더라도 카드 자체의 너비는 늘어나지 않음.
         cardWidth = Math.max(dp(100), (vw - dp(72)) / 2);
         cardHeight = dp(93);
         rootSize = dp(82);
@@ -393,8 +391,6 @@ public class TreeActivity extends AppCompatActivity {
                 rootSize, plusSize,
                 dp(24), dp(100), dp(45), dp(245), dp(46), dp(24));
 
-        // 최종 콘텐츠 좌표에 맞춰 노드 뷰를 다시 생성함.
-        // 배치 후 setX()/setY()로 이동하지 않아 좌측 상단에 잠깐 나타나는 현상을 방지함.
         treeContainer.removeAllViews();
         nodeViews.clear();
         FrameLayout.LayoutParams linesParams = new FrameLayout.LayoutParams(
@@ -422,8 +418,6 @@ public class TreeActivity extends AppCompatActivity {
                     isOnSelectedPath(node), false));
         }
 
-        // '+' 버튼 위치도 노드와 동일한 외곽선 계산 결과를 사용함.
-        // 따라서 같은 행에서 버튼과 카드가 겹치지 않도록 배치함.
         for (TreeLayoutManager.Node node : nodes) {
             TreeLayoutManager.Slots pair = layout.slots.get(node);
             if (pair == null) continue;
@@ -437,8 +431,6 @@ public class TreeActivity extends AppCompatActivity {
         containerParams.height = layout.contentHeight;
         treeContainer.setLayoutParams(containerParams);
 
-        // ZoomableTreeLayout의 확대 기준점은 (0,0)임.
-        // 외곽선 배치로 콘텐츠 크기가 바뀌어도 루트 노드의 기존 화면 위치를 유지함.
         treeContainer.setTranslationX(previousRootScreenX
                 - scale * (layout.rootPosition.x + rootSize / 2f));
         treeContainer.setTranslationY(previousRootScreenY
@@ -500,7 +492,7 @@ public class TreeActivity extends AppCompatActivity {
         card.addView(label);
         card.addView(title, titleParams);
         card.setOnClickListener(v -> {
-            if (worldId == -1) showNodeSummary(node); // DB 없는 테스트 모드는 기존 임시 팝업
+            if (worldId == -1) showNodeSummary(node);
             else openNodeSelect(node);
         });
         return card;
