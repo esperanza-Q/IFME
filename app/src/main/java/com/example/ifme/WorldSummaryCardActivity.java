@@ -23,12 +23,17 @@ import com.example.ifme.data.AppDatabase;
 import com.example.ifme.data.WorldDao;
 import com.example.ifme.data.WorldSummaryEntity;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class WorldSummaryCardActivity extends AppCompatActivity {
 
     public static final String EXTRA_WORLD_ID = "worldId";
 
     private View[] dots;
     private ViewPager2 pager;
+
+    private static final ExecutorService NET_IO = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,17 +64,23 @@ public class WorldSummaryCardActivity extends AppCompatActivity {
             ((TextView) findViewById(R.id.tv_world_title)).setText("졸업 후 첫 커리어, 어디로 갈까");
             pager.setAdapter(new SummaryCardAdapter());
         } else {
+            ((TextView) findViewById(R.id.tv_world_title)).setText("요약 만드는 중...");
             loadSummary(worldId);
         }
     }
 
     private void loadSummary(long worldId) {
-        AppDatabase.IO.execute(() -> {
+        NET_IO.execute(() -> {
             WorldSummaryEntity summary;
             try {
                 WorldDao dao = AppDatabase.get(getApplicationContext()).worldDao();
                 summary = dao.getWorldSummary(worldId);
-                if (summary == null) summary = SummaryCardGenerator.generateAndSave(dao, worldId);
+                if (summary == null) {
+                    summary = SummaryCardGenerator.generateAndSave(dao, worldId);
+                    if (summary != null && !SummaryCardGenerator.applyAiSummary(dao, summary, worldId)) {
+                        dao.deleteWorldSummary(worldId);   // 화면에는 로컬 요약이 나오고, 저장은 안 함
+                    }
+                }
             } catch (Exception e) {
                 summary = null;
             }
