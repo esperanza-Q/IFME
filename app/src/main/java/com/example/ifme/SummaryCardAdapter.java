@@ -80,9 +80,9 @@ public class SummaryCardAdapter extends RecyclerView.Adapter<SummaryCardAdapter.
         bindScore(v.findViewById(R.id.row_score_1), "예상", 8);
         bindScore(v.findViewById(R.id.row_score_2), "실제", 7);
         setText(v, R.id.tv_expect_body,
-                "빠른 경제적 독립과 실무 경험을 기대했고, 실제로 첫 월급으로 자취방을 마련하고 프로덕션 서비스를 배포하며 성장했습니다.");
+                "빠른 경제적 독립과 실무 경험을 기대했고, 실제로 첫 월급으로 자취방을 마련하고 프로덕션 서비스를 배포하며 성장했습니다. 여기는 한 3줄로 정해넣고");
         setText(v, R.id.tv_worry_body,
-                "번아웃을 걱정했으나, 2개월 간 레거시 코드 파악에 어려움을 겪었지만 팀 코드 리뷰 문화 덕분에 무난히 적응했습니다.");
+                "번아웃을 걱정했으나, 2개월 간 레거시 코드 파악에 어려움을 겪었지만 팀 코드 리뷰 문화 덕분에 무난히 적응했습니다. 초반 적응의 벽은 있었지만, 경제");
         setText(v, R.id.tv_ai_body,
                 "초반 적응의 벽은 있었지만, 경제적 독립과 실전 역량이라는 핵심 목표를 모두 이뤄낸 선택이었습니다.");
     }
@@ -91,7 +91,7 @@ public class SummaryCardAdapter extends RecyclerView.Adapter<SummaryCardAdapter.
         setText(v, R.id.tv_title, "취업하기 vs\n대학원 진학하기");
         bindPath(v.findViewById(R.id.panel_chosen),
                 "선택한 길 | 취업하기", 7,
-                "• 실무 6개월 차 주니어 개발자\n• 매달 쌓이는 월급과 빠른 서비스 배포 속에서 실전 협업 감각을 익히는 중",
+                "• 실무 6개월 차 주니어 개발자 감각을 익히는 중 \n• 매달 쌓이는 월급과 빠른 서비스 배포 속에서 실전 협업 감각을 익히는 중 감각을 익히는 중 감각을",
                 new String[]{"#실무경험", "#경제적독립", "#빠른성장"});
         bindPath(v.findViewById(R.id.panel_other),
                 "선택하지 않은 길 | 대학원 가기", 4,
