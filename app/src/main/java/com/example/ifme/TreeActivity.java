@@ -161,6 +161,10 @@ public class TreeActivity extends AppCompatActivity {
             startActivity(intent);
         });
 
+        // [임시] 세계 요약 카드 화면 확인용: 확인 끝나면 삭제
+        findViewById(R.id.btnTestSummary).setOnClickListener(v ->
+                startActivity(new Intent(this, WorldSummaryCardActivity.class)));
+
         TextView worldTitle = findViewById(R.id.tvWorldTitle);
         worldTitle.setTypeface(
                 ResourcesCompat.getFont(this, R.font.pretendard_semibold)

@@ -50,6 +50,24 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@id/tvWorldTitle" />
 
+    <!-- [임시] 세계 요약 카드 화면 확인용 버튼: 결과 보기 버튼 왼쪽 -->
+    <TextView
+        android:id="@+id/btnTestSummary"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/bg_result_path_chip"
+        android:gravity="center"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="요약"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp"
+        android:fontFamily="@font/pretendard_medium"
+        app:layout_constraintBottom_toBottomOf="@id/tvWorldTitle"
+        app:layout_constraintEnd_toStartOf="@id/btnTestResult"
+        app:layout_constraintTop_toTopOf="@id/tvWorldTitle" />
+
     <!-- 확대 및 이동 영역 -->
     <com.example.ifme.ZoomableTreeLayout
         android:id="@+id/zoomableTree"
