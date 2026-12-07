@@ -13,7 +13,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-@Database(entities = {WorldEntity.class, NodeEntity.class, RetrospectEntity.class}, version = 3, exportSchema = false)
+@Database(entities = {WorldEntity.class, NodeEntity.class, RetrospectEntity.class,
+        WorldSummaryEntity.class}, version = 5, exportSchema = false)
 @TypeConverters(Converters.class)
 public abstract class AppDatabase extends RoomDatabase {
 
@@ -36,6 +37,30 @@ public abstract class AppDatabase extends RoomDatabase {
             db.execSQL(CREATE_RETROSPECTS);
         }
     };
+
+    static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE retrospects ADD COLUMN isDraft INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+
+    static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(SupportSQLiteDatabase db) {
+            db.execSQL(CREATE_WORLD_SUMMARIES);
+        }
+    };
+
+    static final String CREATE_WORLD_SUMMARIES = "CREATE TABLE IF NOT EXISTS `world_summaries` ("
+            + "`worldId` INTEGER NOT NULL, `worldTitle` TEXT NOT NULL, `chosenTitle` TEXT NOT NULL, "
+            + "`expectScore` INTEGER NOT NULL, `realScore` INTEGER NOT NULL, "
+            + "`expectBody` TEXT NOT NULL, `worryBody` TEXT NOT NULL, `oneLine` TEXT NOT NULL, "
+            + "`otherTitle` TEXT NOT NULL, `otherScore` INTEGER NOT NULL, "
+            + "`chosenBullets` TEXT NOT NULL, `otherBullets` TEXT NOT NULL, "
+            + "`chosenTags` TEXT NOT NULL, `otherTags` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, "
+            + "PRIMARY KEY(`worldId`), "
+            + "FOREIGN KEY(`worldId`) REFERENCES `worlds`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )";
 
     static final String CREATE_RETROSPECTS = "CREATE TABLE IF NOT EXISTS `retrospects` ("
             + "`nodeId` INTEGER NOT NULL, `values` TEXT NOT NULL, `customValue` TEXT NOT NULL, "
@@ -69,7 +94,7 @@ public abstract class AppDatabase extends RoomDatabase {
                             AppDatabase.class,
                             "ifme.db"
                     )
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                             .fallbackToDestructiveMigration(true)
                             .build();
                 }

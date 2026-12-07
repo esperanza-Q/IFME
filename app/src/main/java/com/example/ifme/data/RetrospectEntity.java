@@ -1,6 +1,7 @@
 package com.example.ifme.data;
 
 import androidx.annotation.NonNull;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.ForeignKey;
 import androidx.room.PrimaryKey;
@@ -40,4 +41,7 @@ public class RetrospectEntity {
 
     public long createdAt;
     public long updatedAt;
+
+    @ColumnInfo(defaultValue = "0")
+    public boolean isDraft;
 }

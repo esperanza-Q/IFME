@@ -90,6 +90,35 @@ public abstract class WorldDao {
         upsertRetrospect(retrospect);
     }
 
-    @Query("SELECT COUNT(*) FROM retrospects JOIN nodes ON nodes.id = retrospects.nodeId WHERE nodes.worldId = :worldId")
+    @Query("UPDATE worlds SET finished = 1 WHERE id = :worldId")
+    abstract void finishWorld(long worldId);
+
+    @Transaction
+    public long saveRetrospectAndFinishWorldIfMain(RetrospectEntity retrospect, long now) {
+        retrospect.isDraft = false;
+        saveRetrospect(retrospect, now);
+        NodeEntity node = getNode(retrospect.nodeId);
+        if (node == null || node.parentNodeId != null) return -1;
+        finishWorld(node.worldId);
+        return node.worldId;
+    }
+
+    @Transaction
+    public boolean saveRetrospectDraft(RetrospectEntity retrospect, long now) {
+        RetrospectEntity old = getRetrospect(retrospect.nodeId);
+        if (old != null && !old.isDraft) return false;
+        retrospect.isDraft = true;
+        saveRetrospect(retrospect, now);
+        return true;
+    }
+
+    @Query("SELECT * FROM world_summaries WHERE worldId = :worldId")
+    public abstract WorldSummaryEntity getWorldSummary(long worldId);
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    public abstract void upsertWorldSummary(WorldSummaryEntity summary);
+
+    @Query("SELECT COUNT(*) FROM retrospects JOIN nodes ON nodes.id = retrospects.nodeId "
+            + "WHERE nodes.worldId = :worldId AND retrospects.isDraft = 0")
     public abstract int countRetrospects(long worldId);
 }
