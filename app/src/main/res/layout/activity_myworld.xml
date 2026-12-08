@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/myworldRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/white"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/tv_title"
+        android:layout_width="match_parent"
+        android:layout_height="84dp"
+        android:layout_marginTop="20dp"
+        android:gravity="center"
+        android:text="내 월드"
+        android:textColor="@android:color/black"
+        android:textSize="18sp"
+        android:textStyle="bold"
+    />
+
+    <LinearLayout
+        android:id="@+id/layout_tab"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:layout_marginStart="24dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/bg_world_tab_container"
+        android:orientation="horizontal"
+        android:padding="1dp">
+
+        <TextView
+            android:id="@+id/tv_tab_ongoing"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_world_tab_left"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="진행 중인 세계"
+            android:textColor="@color/selector_world_tab_text"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            tools:background="@drawable/bg_world_tab_selected_left"
+            tools:textColor="@android:color/white"/>
+
+        <TextView
+            android:id="@+id/tv_tab_finished"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_world_tab_right"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="종료 된 세계"
+            android:textColor="@color/selector_world_tab_text"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_world"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="8dp"
+            tools:itemCount="4"
+            tools:listitem="@layout/item_world_card"/>
+
+        <TextView
+            android:id="@+id/tv_empty"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:fontFamily="@font/suite_regular"
+            android:gravity="center"
+            android:lineSpacingExtra="4dp"
+            android:textColor="#9E9E9E"
+            android:textSize="14sp"
+            android:visibility="gone"
+            tools:text="아직 진행 중인 세계가 없어요." />
+    </FrameLayout>
+
+    <include
+        android:id="@+id/myworldFooter"
+        layout="@layout/view_footer"
+        android:layout_width="match_parent"
+        android:layout_height="80dp" />
+
+</LinearLayout>

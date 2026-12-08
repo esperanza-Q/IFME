@@ -2,4 +2,26 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="purple1">#4460D1</color>
+    <color name="footer_gray">#C5C8CE</color>
+    <color name="primary_blue">#FF4361DE</color>
+    <color name="primary_lilac">#FFB9A9D9</color>
+    <color name="border_light">#FFE6E6EE</color>
+    <color name="gray_inactive">#FFB0B0BC</color>
+    <color name="gray_date">#FFBDBDC8</color>
+    <color name="text_sub">#FF555555</color>
+    <color name="text_label">#FF8A8A98</color>
+    <color name="result_bg">#FF050E1C</color>
+    <color name="result_blue">#FF5F7FF5</color>
+    <color name="result_chip_bg">#EEEFF1</color>
+    <color name="result_chip_text">#FF9AA0AC</color>
+    <color name="result_gray">#FF8A8F9C</color>
+    <color name="result_card_bg">#161826</color>
+    <color name="result_pill_border">#FF5D7AFA</color>
+    <color name="result_tab_line">#FF3A3F4B</color>
+    <color name="result_path_chip_bg">#FF263D75</color>
+    <color name="result_value_top_bg">#FF071E3D</color>
+    <color name="result_value_top_text">#FF339CFF</color>
+    <color name="result_value_bg">#FF212737</color>
+    <color name="result_value_text">#FFEDEDED</color>
 </resources>

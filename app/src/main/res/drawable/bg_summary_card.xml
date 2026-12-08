@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 파랑에서 보라로 가는 바탕 -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:centerColor="#FF5662F2"
+                android:endColor="#FF8F7CFA"
+                android:startColor="#FF3F86F7" />
+            <corners android:radius="48dp" />
+        </shape>
+    </item>
+
+    <!-- 오른쪽 아래에서 퍼지는 밝은 번짐 -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.75"
+                android:centerY="0.7"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="80%"
+                android:startColor="#59FFFFFF"
+                android:type="radial" />
+            <corners android:radius="48dp" />
+        </shape>
+    </item>
+</layer-list>
