@@ -137,33 +137,107 @@ public final class SummaryCardGenerator {
         return (last - 0xAC00) % 28 != 0 ? withBatchim : withoutBatchim;
     }
 
-    static boolean applyAiSummary(WorldDao dao, WorldSummaryEntity s, long worldId) {
+    static final String MSG_NO_RETRO = "회고를 작성하면 AI 요약을 볼 수 있어요.";
+
+    // 제목과 점수만 채우고 문장은 비워 둠. DB에는 저장하지 않음
+    public static WorldSummaryEntity createBase(WorldDao dao, long worldId) {
+        WorldEntity world = dao.getWorld(worldId);
+        if (world == null) return null;
+
+        NodeEntity chosen = null, other = null;
+        for (NodeEntity n : dao.getNodes(worldId)) {
+            if (n.parentNodeId != null) continue;
+            if (n.selectedAt != null && chosen == null) chosen = n;
+            else other = n;
+        }
+        if (chosen == null) {
+            chosen = other;
+            other = null;
+        }
+        RetrospectEntity retro = chosen == null ? null : dao.getRetrospect(chosen.id);
+
+        WorldSummaryEntity s = new WorldSummaryEntity();
+        s.worldId = worldId;
+        s.worldTitle = world.title;
+        s.createdAt = System.currentTimeMillis();
+        s.chosenTitle = chosen != null ? chosen.title : world.choice1;
+        s.otherTitle = other != null ? other.title : world.choice2;
+        s.expectScore = chosen != null ? chosen.satisfaction : 0;
+        s.realScore = retro != null ? retro.satisfaction : 0;
+        s.otherScore = other != null ? other.satisfaction : 0;
+        return s;
+    }
+
+    static void fillLoading(WorldSummaryEntity s) {
+        s.expectBody = "기대와 실제를 비교하는 중...";
+        s.worryBody = "걱정과 실제 어려움을 정리하는 중...";
+        s.oneLine = "한 줄 요약을 만드는 중...";
+        s.chosenBullets = "• 선택한 길을 정리하는 중...";
+        s.otherBullets = "• 선택하지 않은 길을 정리하는 중...";
+    }
+
+    static void fillError(WorldSummaryEntity s, String message) {
+        s.expectBody = "아직 보여 줄 요약이 없어요.";
+        s.worryBody = "아직 보여 줄 요약이 없어요.";
+        s.oneLine = message;
+        s.chosenBullets = "• 아직 보여 줄 내용이 없어요.";
+        s.otherBullets = "• 아직 보여 줄 내용이 없어요.";
+    }
+
+    // 성공하면 null, 실패하면 화면에 보여 줄 문구를 돌려줌. 성공했을 때만 DB에 저장
+    static String applyAiSummary(WorldDao dao, WorldSummaryEntity s, long worldId) {
         try {
             WorldSummaryDto.WorldSummaryRequest request = buildAiRequest(dao, worldId);
-            if (request == null) return false;
+            if (request == null) return MSG_NO_RETRO;
 
             Response<WorldSummaryDto.WorldSummaryResponse> res =
                     RetrofitClient.getApi().createWorldSummary(request).execute();
             if (!res.isSuccessful() || res.body() == null) {
                 Log.e("SummaryCard", "API error " + res.code());
-                return false;
+                return messageForCode(res.code());
             }
 
             WorldSummaryDto.WorldSummaryResponse body = res.body();
+            if (body.expectSummary == null || body.worrySummary == null || body.aiSummary == null) {
+                return "AI 응답 형식이 올바르지 않아요.";
+            }
             s.expectBody = body.expectSummary;
             s.worryBody = body.worrySummary;
             s.oneLine = body.aiSummary;
-            if (body.parallelCard != null) {
+
+            if (body.parallelCard != null
+                    && body.parallelCard.chosenPath != null && body.parallelCard.otherPath != null) {
                 s.chosenBullets = bulletsOf(body.parallelCard.chosenPath.bullets);
                 s.otherBullets = bulletsOf(body.parallelCard.otherPath.bullets);
                 s.chosenTags = tags(body.parallelCard.chosenPath.tags);
                 s.otherTags = tags(body.parallelCard.otherPath.tags);
+            } else {
+                s.chosenBullets = "• 비교할 다른 선택지가 없어요.";
+                s.otherBullets = "• 비교할 다른 선택지가 없어요.";
             }
             dao.upsertWorldSummary(s);
-            return true;
+            return null;
+        } catch (java.net.SocketTimeoutException e) {
+            Log.e("SummaryCard", "timeout", e);
+            return "AI 응답이 너무 늦어요. 잠시 후 다시 시도해 주세요.";
+        } catch (java.net.UnknownHostException | java.net.ConnectException e) {
+            Log.e("SummaryCard", "connect failed", e);
+            return "서버에 연결할 수 없어요. 네트워크와 서버 주소를 확인해 주세요.";
         } catch (Exception e) {
             Log.e("SummaryCard", "AI summary failed", e);
-            return false;
+            return "요약을 불러오는 중 문제가 생겼어요.";
+        }
+    }
+
+    private static String messageForCode(int code) {
+        switch (code) {
+            case 401: return "서버 인증에 실패했어요. 앱의 AI_API_KEY 설정을 확인해 주세요.";
+            case 404: return "서버에서 요약 기능을 찾을 수 없어요. 서버 버전을 확인해 주세요.";
+            case 422: return "요약에 필요한 기록 형식이 올바르지 않아요.";
+            case 429: return "요청이 많아요. 잠시 후 다시 시도해 주세요.";
+            case 502: return "AI가 지금 바빠요. 잠시 후 다시 시도해 주세요.";
+            case 504: return "AI 응답이 늦어지고 있어요. 잠시 후 다시 시도해 주세요.";
+            default: return "서버 오류가 발생했어요. (" + code + ")";
         }
     }
 

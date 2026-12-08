@@ -2,6 +2,7 @@ package com.example.ifme;
 
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -18,6 +19,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.CompositePageTransformer;
 import androidx.viewpager2.widget.MarginPageTransformer;
 import androidx.viewpager2.widget.ViewPager2;
+
+import com.google.android.material.snackbar.Snackbar;
 
 import com.example.ifme.data.AppDatabase;
 import com.example.ifme.data.WorldDao;
@@ -64,37 +67,76 @@ public class WorldSummaryCardActivity extends AppCompatActivity {
             ((TextView) findViewById(R.id.tv_world_title)).setText("졸업 후 첫 커리어, 어디로 갈까");
             pager.setAdapter(new SummaryCardAdapter());
         } else {
-            ((TextView) findViewById(R.id.tv_world_title)).setText("요약 만드는 중...");
+            ((TextView) findViewById(R.id.tv_world_title)).setText("");
             loadSummary(worldId);
         }
     }
 
     private void loadSummary(long worldId) {
         NET_IO.execute(() -> {
-            WorldSummaryEntity summary;
+            WorldDao dao;
+            WorldSummaryEntity saved;
             try {
-                WorldDao dao = AppDatabase.get(getApplicationContext()).worldDao();
-                summary = dao.getWorldSummary(worldId);
-                if (summary == null) {
-                    summary = SummaryCardGenerator.generateAndSave(dao, worldId);
-                    if (summary != null && !SummaryCardGenerator.applyAiSummary(dao, summary, worldId)) {
-                        dao.deleteWorldSummary(worldId);   // 화면에는 로컬 요약이 나오고, 저장은 안 함
-                    }
+                dao = AppDatabase.get(getApplicationContext()).worldDao();
+                saved = dao.getWorldSummary(worldId);
+                // 예전에 저장된 로컬 요약("기대: ... 실제: ...")은 지우고 AI로 다시 만듦
+                if (saved != null && saved.expectBody != null && saved.expectBody.startsWith("기대: ")) {
+                    dao.deleteWorldSummary(worldId);
+                    saved = null;
                 }
             } catch (Exception e) {
-                summary = null;
-            }
-            WorldSummaryEntity loaded = summary;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                if (loaded == null) {
+                Log.e("WorldSummary", "DB read failed, worldId=" + worldId, e);
+                runOnUiThread(() -> {
                     Toast.makeText(this, "요약 카드를 불러오지 못했어요.", Toast.LENGTH_SHORT).show();
                     finish();
-                    return;
-                }
-                ((TextView) findViewById(R.id.tv_world_title)).setText(loaded.worldTitle);
-                pager.setAdapter(new SummaryCardAdapter(loaded));
-            });
+                });
+                return;
+            }
+
+            if (saved != null) {
+                showCard(saved);
+                return;
+            }
+
+            WorldSummaryEntity loadingCard = SummaryCardGenerator.createBase(dao, worldId);
+            if (loadingCard == null) {
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "월드 정보를 찾을 수 없어요.", Toast.LENGTH_SHORT).show();
+                    finish();
+                });
+                return;
+            }
+            SummaryCardGenerator.fillLoading(loadingCard);
+            showCard(loadingCard);
+
+            WorldSummaryEntity result = SummaryCardGenerator.createBase(dao, worldId);
+            String error = SummaryCardGenerator.applyAiSummary(dao, result, worldId);
+            if (error == null) {
+                showCard(result);
+            } else {
+                showError(worldId, result, error);
+            }
+        });
+    }
+
+    private void showCard(WorldSummaryEntity s) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            ((TextView) findViewById(R.id.tv_world_title)).setText(s.worldTitle);
+            pager.setAdapter(new SummaryCardAdapter(s));
+        });
+    }
+
+    private void showError(long worldId, WorldSummaryEntity card, String message) {
+        SummaryCardGenerator.fillError(card, message);
+        showCard(card);
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            Snackbar bar = Snackbar.make(findViewById(R.id.worldSummaryRoot), message, Snackbar.LENGTH_INDEFINITE);
+            if (!SummaryCardGenerator.MSG_NO_RETRO.equals(message)) {
+                bar.setAction("다시 시도", v -> loadSummary(worldId));
+            }
+            bar.show();
         });
     }
 
