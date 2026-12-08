@@ -14,7 +14,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 @Database(entities = {WorldEntity.class, NodeEntity.class, RetrospectEntity.class,
-        WorldSummaryEntity.class}, version = 5, exportSchema = false)
+        WorldSummaryEntity.class, AiCacheEntity.class}, version = 7, exportSchema = false)
 @TypeConverters(Converters.class)
 public abstract class AppDatabase extends RoomDatabase {
 
@@ -23,6 +23,25 @@ public abstract class AppDatabase extends RoomDatabase {
     private static volatile AppDatabase instance;
 
     public abstract WorldDao worldDao();
+
+    public abstract AiCacheDao aiCacheDao();
+
+    static final Migration MIGRATION_5_7 = new Migration(5, 7) {
+        @Override
+        public void migrate(SupportSQLiteDatabase db) {
+            db.execSQL(CREATE_AI_CACHE);
+            db.execSQL(CREATE_AI_CACHE_WORLD_INDEX);
+        }
+    };
+
+    static final String CREATE_AI_CACHE = "CREATE TABLE IF NOT EXISTS `ai_cache` ("
+            + "`api` TEXT NOT NULL, `worldId` INTEGER NOT NULL, `targetId` INTEGER NOT NULL, "
+            + "`inputHash` TEXT NOT NULL, `responseJson` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, "
+            + "PRIMARY KEY(`api`, `worldId`, `targetId`), "
+            + "FOREIGN KEY(`worldId`) REFERENCES `worlds`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )";
+
+    static final String CREATE_AI_CACHE_WORLD_INDEX =
+            "CREATE INDEX IF NOT EXISTS `index_ai_cache_worldId` ON `ai_cache` (`worldId`)";
 
     static final Migration MIGRATION_1_2 = new Migration(1, 2) {
         @Override
@@ -94,8 +113,8 @@ public abstract class AppDatabase extends RoomDatabase {
                             AppDatabase.class,
                             "ifme.db"
                     )
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
-                            .fallbackToDestructiveMigration(true)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
+                                    MIGRATION_4_5, MIGRATION_5_7)
                             .build();
                 }
             }
