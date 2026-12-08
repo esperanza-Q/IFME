@@ -98,9 +98,9 @@ public class SummaryCardAdapter extends RecyclerView.Adapter<SummaryCardAdapter.
         bindScore(v.findViewById(R.id.row_score_1), "예상", 8);
         bindScore(v.findViewById(R.id.row_score_2), "실제", 7);
         setText(v, R.id.tv_expect_body,
-                "빠른 경제적 독립과 실무 경험을 기대했고, 실제로 첫 월급으로 자취방을 마련하고 프로덕션 서비스를 배포하며 성장했습니다.");
+                "빠른 경제적 독립과 실무 경험을 기대했고, 실제로 첫 월급으로 자취방을 마련하고 프로덕션 서비스를 배포하며 성장했습니다. 여기는 한 3줄로 정해넣고");
         setText(v, R.id.tv_worry_body,
-                "번아웃을 걱정했으나, 2개월 간 레거시 코드 파악에 어려움을 겪었지만 팀 코드 리뷰 문화 덕분에 무난히 적응했습니다.");
+                "번아웃을 걱정했으나, 2개월 간 레거시 코드 파악에 어려움을 겪었지만 팀 코드 리뷰 문화 덕분에 무난히 적응했습니다. 초반 적응의 벽은 있었지만, 경제");
         setText(v, R.id.tv_ai_body,
                 "초반 적응의 벽은 있었지만, 경제적 독립과 실전 역량이라는 핵심 목표를 모두 이뤄낸 선택이었습니다.");
     }

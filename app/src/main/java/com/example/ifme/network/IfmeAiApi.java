@@ -9,4 +9,9 @@ public interface IfmeAiApi {
     Call<DecisionReportDto.DecisionReportResponse> createDecisionReport(
             @Body DecisionReportDto.DecisionReportRequest request
     );
+
+    @POST("/v1/ai/world-summary")
+    Call<WorldSummaryDto.WorldSummaryResponse> createWorldSummary(
+            @Body WorldSummaryDto.WorldSummaryRequest request
+    );
 }

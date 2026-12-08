@@ -121,4 +121,7 @@ public abstract class WorldDao {
     @Query("SELECT COUNT(*) FROM retrospects JOIN nodes ON nodes.id = retrospects.nodeId "
             + "WHERE nodes.worldId = :worldId AND retrospects.isDraft = 0")
     public abstract int countRetrospects(long worldId);
+
+    @Query("DELETE FROM world_summaries WHERE worldId = :worldId")
+    public abstract void deleteWorldSummary(long worldId);
 }
